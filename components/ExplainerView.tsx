@@ -59,14 +59,15 @@ export function ExplainerView({
   const activeTemplate = explainer.template ?? DEFAULT_TEMPLATE_ID;
   const managed = explainer.panels.filter(panel => !isCanvasOverride(panel.content));
 
-  async function saveColors(colors: StoryColors | null) {
+  async function saveColors(colors: StoryColors | null, template: TemplateId, preview: ColorDefaults) {
     const res = await fetch(`/api/explainers/${encodeURIComponent(explainer.id)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ colors }),
+      body: JSON.stringify({ colors, template: template !== activeTemplate ? template : undefined }),
     });
     const data = await res.json();
     if (!res.ok || !data.explainer) throw new Error(data.error || "Could not save your colors.");
+    if (template !== activeTemplate) setDefaults(preview);
     setExplainer(data.explainer);
   }
 
@@ -292,7 +293,7 @@ export function ExplainerView({
                   template={activeTemplate}
                   defaults={templateDefaults(activeTemplate, defaults, brandColor)}
                   value={storyColors(explainer, activeTemplate)}
-                  preview={draft => <StoryColorPreview explainerId={explainer.id} panels={managed} template={activeTemplate} draft={draft} />}
+                  preview={(draft, template) => <StoryColorPreview explainerId={explainer.id} panels={managed} template={template} draft={draft} />}
                   onApply={saveColors}
                   note={managed.length < explainer.panels.length ? "Panels edited in the canvas keep their artwork and colors." : undefined}
                 />

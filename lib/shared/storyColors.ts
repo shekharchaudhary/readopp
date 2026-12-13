@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { diagramFor, DIAGRAM_PALETTES } from "./diagramPalettes";
+import { diagramFor, DIAGRAM_PALETTES, type DiagramPalette } from "./diagramPalettes";
 import type { Explainer, RenderedPanel, TemplateId } from "./schemas";
 
 export const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Enter a six-digit hex color.");
@@ -50,6 +50,16 @@ export function mixColors(a: string, b: string, weight: number) {
   return "#" + channels(a).map((start, i) =>
     Math.round(start + (end[i] - start) * weight).toString(16).padStart(2, "0")
   ).join("").toUpperCase();
+}
+
+// Editorial layouts use three color roles. Tint the paper and shade the type
+// from the same palette as the diagram, keeping Neon backgrounds clear.
+export function paletteTheme(palette: DiagramPalette): ColorDefaults {
+  return {
+    background: palette.family === "Neon" ? "transparent" : mixColors("#FFFFFF", palette.stages[0], .25),
+    foreground: mixColors(palette.ink, "#11131A", .62),
+    accent: palette.ink,
+  };
 }
 
 function luminance(hex: string) {

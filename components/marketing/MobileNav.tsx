@@ -22,6 +22,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
     {open && <div id="mobile-navigation" className="mobile-nav-panel absolute right-0 top-12 z-50 w-56 rounded-2xl border border-paper-line bg-surface p-2 shadow-xl" onClick={() => setOpen(false)}>
       <a href="/#try" className="mobile-nav-link">Create a story <span aria-hidden>↗</span></a>
       <a href="/#how-it-works" className="mobile-nav-link">How it works</a>
+      <a href="/samples#diagrams" className="mobile-nav-link">Color palettes</a>
       <Link href="/samples" className="mobile-nav-link">Example stories</Link>
       {signedIn && <><Link href="/library" className="mobile-nav-link">Your library</Link><Link href="/brand" className="mobile-nav-link">Brand settings</Link></>}
     </div>}

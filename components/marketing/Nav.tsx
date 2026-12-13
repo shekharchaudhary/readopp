@@ -63,10 +63,10 @@ export function Nav() {
         </Link>
         <div className="flex items-center gap-1 text-sm">
           <a
-            href="/#try"
+            href="/samples#diagrams"
             className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink sm:inline-block"
           >
-            Create a story
+            Color palettes
           </a>
           <a
             href="/#how-it-works"

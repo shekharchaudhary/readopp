@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { canvasSeedVersion } from "../lib/editor/canvasSeed";
 import { createEditableTemplateScene } from "../lib/editor/templateScene";
 import { buildVideoHtml } from "../lib/export/buildVideoHtml";
-import { diagramFor } from "../lib/shared/diagramPalettes";
+import { diagramFor, DIAGRAM_PALETTES } from "../lib/shared/diagramPalettes";
 import { ExplainerSchema, type Explainer, type RenderedPanel } from "../lib/shared/schemas";
 import {
-  contrastRatio, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
+  contrastRatio, paletteTheme, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
 } from "../lib/shared/storyColors";
 import { markCanvasOverride, renderPanelWithCanvasOverride } from "../lib/templates/canvasOverride";
 import { getTemplate, listAvailableTemplates } from "../lib/templates/registry";
@@ -43,6 +43,22 @@ async function main() {
     assert.ok(contrastRatio(theme.accentText, paper) >= 4.5);
     assert.equal(theme.accent, paper);
   }
+  const editorial = getTemplate("editorial-report");
+  const themes = new Set<string>();
+  for (const palette of DIAGRAM_PALETTES) {
+    const colors = StoryColorsSchema.parse(paletteTheme(palette));
+    themes.add(JSON.stringify(colors));
+    const themed = { ...story, template: editorial.id, panels: setPanelColors(story.panels, colors) };
+    const theme = templateColors(editorial, themed);
+    assert.equal(theme.background === "transparent", palette.family === "Neon", palette.name);
+    assert.equal(theme.accent, palette.ink, palette.name);
+    assert.ok(contrastRatio(theme.foreground, theme.paper) >= 4.5, palette.name);
+    const rendered = await renderPanelWithCanvasOverride(editorial, input(themed));
+    for (const color of [theme.foreground, theme.background, theme.accent]) {
+      assert.ok(rendered.includes(color), palette.name + " missing " + color);
+    }
+  }
+  assert.equal(themes.size, DIAGRAM_PALETTES.length, "Each editorial theme must map back to one palette.");
   const diagramColors: StoryColors = { ...dark, stages: ["#0A1333", "#FFBBCC", "#33CCFF", "#FCA937"], focus: "#AB369B", paletteId: "classic" };
   const panels = setPanelColors([panel, { ...panel, sectionId: "second" }], diagramColors);
   const reordered = { ...story, panels: panels.reverse() };

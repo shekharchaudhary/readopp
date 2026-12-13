@@ -50,7 +50,7 @@ export function TemplatedPanelPreview({
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/explainers/${explainerId}/panels/${sectionId}/template-html?format=square${draftColors ? "&colors=" + encodeURIComponent(draftColors) : ""}`,
+          `/api/explainers/${explainerId}/panels/${sectionId}/template-html?format=square${draftColors ? "&template=" + encodeURIComponent(templateId) + "&colors=" + encodeURIComponent(draftColors) : ""}`,
           { cache: "no-store", signal: controller.signal }
         );
         if (!res.ok) {
