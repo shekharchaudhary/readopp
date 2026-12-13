@@ -11,6 +11,7 @@ interface Props {
   templateId: TemplateId;
   draftColors?: string;
   transparent?: boolean;
+  previewTemplate?: boolean;
 }
 
 /**
@@ -30,6 +31,7 @@ export function TemplatedPanelPreview({
   templateId,
   draftColors,
   transparent,
+  previewTemplate,
 }: Props) {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function TemplatedPanelPreview({
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/explainers/${explainerId}/panels/${sectionId}/template-html?format=square${draftColors ? "&template=" + encodeURIComponent(templateId) + "&colors=" + encodeURIComponent(draftColors) : ""}`,
+          `/api/explainers/${encodeURIComponent(explainerId)}/panels/${encodeURIComponent(sectionId)}/template-html?format=square${draftColors || previewTemplate ? "&template=" + encodeURIComponent(templateId) : ""}${draftColors ? "&colors=" + encodeURIComponent(draftColors) : ""}`,
           { cache: "no-store", signal: controller.signal }
         );
         if (!res.ok) {
@@ -74,7 +76,7 @@ export function TemplatedPanelPreview({
       cancelled = true;
       controller.abort();
     };
-  }, [explainerId, sectionId, cacheKey, templateId, draftColors]);
+  }, [explainerId, sectionId, cacheKey, templateId, draftColors, previewTemplate]);
 
   // Keep the iframe scaled to whatever width the parent card allows.
   useEffect(() => {
@@ -139,7 +141,7 @@ export function TemplatedPanelPreview({
           sandbox=""
           title={`panel-${sectionId}`}
           className={draftColors || transparent ? "color-preview-grid" : ""}
-          tabIndex={draftColors ? -1 : undefined}
+          tabIndex={draftColors || previewTemplate ? -1 : undefined}
           srcDoc={html}
           onLoad={() => {
             // `load` fires before the newly written iframe necessarily has a

@@ -8,7 +8,7 @@ export type Point = [number, number];
 export type Bounds = { x: number; y: number; w: number; h: number };
 export type DiagramShape =
   | (Bounds & { type: "box" | "circle"; fill: string; stroke: string; radius: number; weight: number })
-  | (Bounds & { type: "text"; original: string; lines: string[]; size: number; bold: boolean; color: string; align: "center" | "left" | "right" })
+  | (Bounds & { type: "text"; family?: 2 | 3 | 4; original: string; lines: string[]; size: number; bold: boolean; color: string; align: "center" | "left" | "right" })
   | { type: "arrow" | "line"; points: Point[]; color: string; weight: number; curved: boolean };
 
 export function inset(b: Bounds, x: number, y = x): Bounds {
@@ -32,19 +32,21 @@ export class DiagramDrawing {
   }
 
   label(original: string, bounds: Bounds, maxSize: number, options: {
-    bold?: boolean; align?: "left" | "center" | "right"; color?: string;
+    widthScale?: number; family?: 2 | 3 | 4; bold?: boolean; align?: "left" | "center" | "right"; color?: string;
   } = {}) {
     if (!original.trim()) return;
-    const { bold = false, align = "center", color = this.ink } = options;
+    const { family, bold = false, align = "center", color = this.ink } = options;
+    const widthFactor = family === 3 ? .97 : family === 4 ? (bold ? .77 : .87) : bold ? .91 : .96;
     const { lines, size } = fitText(original, {
-      width: bounds.w * (bold ? .91 : .96),
+      family: family === 3 ? "mono" : family === 4 ? "serif" : "sans",
+      width: bounds.w * widthFactor * (options.widthScale ?? 1),
       height: bounds.h, lineHeight: LINE_HEIGHT,
       minSize: Math.min(12, maxSize, bounds.h / LINE_HEIGHT - .1), maxSize,
     });
     const height = lines.length * size * LINE_HEIGHT;
     this.shapes.push({
       type: "text", ...bounds, y: bounds.y + (bounds.h - height) / 2, h: height,
-      original, lines, size, color, align, bold,
+      original, lines, size, color, align, bold, family,
     });
   }
 
@@ -68,7 +70,7 @@ function connector(shape: Extract<DiagramShape, { points: Point[] }>): string {
   return `<path d="${path}" stroke="${color}" stroke-width="${weight}" fill="none" stroke-linejoin="round" stroke-linecap="round"/>${head}`;
 }
 
-export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number): string {
+export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number, heading?: string): string {
   const body = shapes.map(shape => {
     if ("points" in shape) return connector(shape);
     if (shape.type === "text") {
@@ -78,7 +80,9 @@ export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number): s
         const baseline = shape.y + shape.size * (.94 + i * LINE_HEIGHT);
         return `<tspan x="${x}" y="${baseline}">${escapeXml(line)}</tspan>`;
       }).join("");
-      return `<text text-anchor="${anchor}" font-size="${shape.size}" font-weight="${shape.bold ? 700 : 400}" fill="${shape.color}">${lines}</text>`;
+      const font = shape.family === 3 ? ' font-family="Menlo, Consolas, monospace"'
+        : shape.family === 4 ? ' font-family="Georgia, serif"' : "";
+      return `<text${font} text-anchor="${anchor}" font-size="${shape.size}" font-weight="${shape.bold ? 700 : 400}" fill="${shape.color}">${lines}</text>`;
     }
     const { x, y, w, h, radius, fill, stroke, weight } = shape;
     if (fill === "transparent" && stroke === "transparent") return "";
@@ -86,5 +90,5 @@ export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number): s
     return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${radius}" fill="${fill}" stroke="${stroke}" stroke-width="${weight}"/>`;
   }).join("");
   const title = shapes.find(shape => shape.type === "text" && shape.bold && shape.size > 25);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="Arial, Helvetica, sans-serif" role="img"><title>${escapeXml(title?.type === "text" ? title.original : "Diagram")}</title>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="Arial, Helvetica, sans-serif" role="img"><title>${escapeXml(heading ?? (title?.type === "text" ? title.original : "Diagram"))}</title>${body}</svg>`;
 }

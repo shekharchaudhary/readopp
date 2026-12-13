@@ -103,3 +103,34 @@ export function resolveColors(base: ColorDefaults, colors?: StoryColors, panelAc
     surface: mixColors(paper, foreground, .055),
   };
 }
+
+// Rotate around the neutral axis of the RGB cube. At 180 degrees each
+// channel is reflected between the lightest and darkest channel (hue complement).
+export function designSuggestions(seed: string, paletteId?: string) {
+  const [r, g, b] = channels(seed);
+  const light = Math.max(r, g, b), dark = Math.min(r, g, b);
+  const hex = (rgb: number[]) => "#" + rgb.map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase();
+  const complement = light - dark < 18 ? "#5474CB" : hex([r, g, b].map(v => light + dark - v));
+  const choices = [
+    { name: "Light", background: mixColors("#FFFFFF", complement, .11), accent: seed },
+    { name: "Contrast", background: mixColors("#FFFFFF", seed, .15), accent: complement },
+    { name: "Night", background: mixColors("#101222", seed, .13), accent: mixColors(complement, "#FFFFFF", .46) },
+  ];
+  return choices.map(({ name, background, accent }) => {
+    const ink = name === "Night" ? "#FAFBFF" : "#141728";
+    const foreground = readableInk(background, mixColors(ink, accent, .13));
+    const visible = contrastRatio(background, accent) < 2 ? mixColors(accent, foreground, .52) : accent;
+    const colors: StoryColors & ColorDefaults = { background, foreground, accent: visible };
+    if (paletteId) {
+      colors.paletteId = paletteId;
+      const fills = light - dark < 18
+        ? ["#639BC0", "#BA8DAE", "#63BBA0", "#E5A854"]
+        : [seed, hex([g, b, r]), complement, hex([b, r, g])];
+      colors.stages = fills.map(
+        color => mixColors(color, "#FFFFFF", .42)
+      ) as NonNullable<StoryColors["stages"]>;
+      colors.focus = visible;
+    }
+    return { name, colors };
+  });
+}

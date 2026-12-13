@@ -5,7 +5,7 @@ import { buildVideoHtml } from "../lib/export/buildVideoHtml";
 import { diagramFor, DIAGRAM_PALETTES } from "../lib/shared/diagramPalettes";
 import { ExplainerSchema, type Explainer, type RenderedPanel } from "../lib/shared/schemas";
 import {
-  contrastRatio, paletteTheme, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
+  contrastRatio, designSuggestions, paletteTheme, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
 } from "../lib/shared/storyColors";
 import { markCanvasOverride, renderPanelWithCanvasOverride } from "../lib/templates/canvasOverride";
 import { renderLibraryCover } from "../lib/templates/libraryCover";
@@ -43,6 +43,16 @@ async function main() {
     assert.ok(contrastRatio(theme.foreground, paper) >= 4.5);
     assert.ok(contrastRatio(theme.accentText, paper) >= 4.5);
     assert.equal(theme.accent, paper);
+  }
+  for (const seed of ["#888888", "#FFFFFF", "#000000", ...DIAGRAM_PALETTES.map(p => p.ink)]) {
+    const suggestions = designSuggestions(seed, "classic");
+    assert.equal(new Set(suggestions.map(s => s.colors.background)).size, 3);
+    for (const { colors } of suggestions) {
+      assert.ok(StoryColorsSchema.safeParse(colors).success);
+      assert.ok(contrastRatio(colors.background, colors.foreground) >= 4.5);
+      assert.equal(colors.stages?.length, 4);
+      assert.ok(!designSuggestions(seed)[0].colors.stages);
+    }
   }
   const editorial = getTemplate("editorial-report");
   const themes = new Set<string>();
@@ -113,6 +123,21 @@ async function main() {
         assert.equal(preview?.srcDoc, html, id + " library cover should match the saved first panel");
       }
       const source = await template.renderAttribution(args);
+      if (template.drawPanel) {
+        assert.ok(source.includes(story.title), id + " source should use story title");
+        assert.ok(!source.includes(panel.heading), id + " source should omit panel heading");
+        const shapes = template.drawPanel(args);
+        const text = shapes.filter(shape => shape.type === "text");
+        for (const value of [panel.heading, "Collect", "Review", "Draft", "Publish"]) {
+          assert.ok(text.some(t => t.original === value && t.lines.join(" ") === value), id + " missing " + value);
+        }
+        const items = Array.from({ length: 10 }, (_, i) => ({ title: "Entry " + i, detail: "Details" }));
+        const index = template.drawPanel({ ...args, panel: { ...args.panel, copyOverrides: { items } } });
+        for (const item of items) assert.ok(index.some(s => s.type === "text" && s.original === item.title));
+        const edited = { ...args.panel, copyOverrides: { primary: "Custom copy", items: [] } };
+        const updated = await template.renderPanel({ ...args, panel: edited });
+        assert.ok(updated.includes("Custom copy") && !updated.includes("Collect"), id + " edited copy");
+      }
       for (const color of Object.values(dark)) {
         assert.ok(html.includes(color), id + " " + format + " missing " + color);
         assert.ok(source.includes(color), id + " " + format + " attribution missing " + color);

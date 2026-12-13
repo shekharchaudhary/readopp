@@ -289,10 +289,11 @@ export function ExplainerView({
               <TemplatePicker
                 explainerId={explainer.id}
                 current={activeTemplate}
-                onChange={(next, preview) => {
+                colors={storyColors(explainer, activeTemplate)}
+                panels={managed}
+                onChange={(_, preview, saved) => {
                   setDefaults(preview);
-                  setExplainer(prev => ({ ...prev, template: next }));
-                  notifyLibrarySaved();
+                  acceptSave(saved);
                 }}
               />
               {managed.length > 0 && (

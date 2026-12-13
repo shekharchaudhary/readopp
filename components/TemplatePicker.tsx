@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { TemplateId } from "@/lib/shared/schemas";
+import { DesignComparison, SavedDesigns, useDesignLibrary, type Choice, type Pair, type PreviewPanel } from "./DesignLibrary";
+import { designSuggestions, type StoryColors } from "@/lib/shared/storyColors";
+import type { Explainer, TemplateId } from "@/lib/shared/schemas";
 import { DIAGRAM_PALETTES, diagramFor, type DiagramPalette } from "@/lib/shared/diagramPalettes";
 import { DiagramPalettes } from "./DiagramPalettes";
 import { DiagramSpecimen } from "./DiagramSpecimen";
@@ -35,7 +37,9 @@ export interface TemplateOption {
 interface Props {
   explainerId: string;
   current: TemplateId | undefined;
-  onChange?: (next: TemplateId, preview: TemplateOption["preview"]) => void;
+  colors?: StoryColors;
+  panels: PreviewPanel[];
+  onChange?: (next: TemplateId, preview: TemplateOption["preview"], saved: Explainer) => void;
 }
 
 /**
@@ -43,7 +47,9 @@ interface Props {
  * one PATCHes the explainer and notifies the parent so the cache-busted
  * export URL refreshes.
  */
-export function TemplatePicker({ explainerId, current, onChange }: Props) {
+export function TemplatePicker({ explainerId, current = "swiss-poster", colors, panels, onChange }: Props) {
+  const { library, toggle, update, remember, storageError, load } = useDesignLibrary();
+  const [pair, setPair] = useState<Pair | null>(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState<TemplateId | null>(null);
   const [options, setOptions] = useState<TemplateOption[] | null>(null);
@@ -113,7 +119,7 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
   }, [open]);
 
   useEffect(() => {
-    if (!open || options) return;
+    if (!open) return;
     let cancelled = false;
     (async () => {
       try {
@@ -132,17 +138,37 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [open, options]);
+  }, [open, explainerId]);
 
-  async function pick(id: TemplateId) {
-    if (saving) return;
+  function compare(choice: Choice) {
+    if (!panels.length) return;
+    setError(null);
+    const alternate = options?.find(o => o.available && !o.locked && o.id !== current && o.recommendation)
+      ?? options?.find(o => o.available && !o.locked && o.id !== current);
+    const right = choice.id === current && !choice.colors && alternate ? { id: alternate.id } : choice;
+    setPair([{ id: current }, right]);
+    if (dialogRef.current) dialogRef.current.scrollTop = 0;
+    requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>('[aria-label="Left design"]')?.focus({ preventScroll: true }));
+  }
+
+  function shuffle() {
+    const choices = options?.filter(o => o.available && !o.locked && o.id !== current && o.id !== pair?.[1].id
+      && (!diagramFor(o.id) || diagramFor(o.id)?.palette.id === palette.id));
+    if (!choices?.length) return;
+    const next = choices[Math.floor(Math.random() * choices.length)];
+    const suggestions = designSuggestions(next.preview.accent, diagramFor(next.id)?.palette.id);
+    compare({ id: next.id, colors: suggestions[Math.floor(Math.random() * suggestions.length)].colors });
+  }
+
+  async function pick(id: TemplateId, draft?: StoryColors) {
+    if (saving || !panels.length || !options?.some(o => o.id === id && o.available && !o.locked)) return;
     setSaving(id);
     setError(null);
     try {
-      const res = await fetch(`/api/explainers/${explainerId}`, {
+      const res = await fetch(`/api/explainers/${encodeURIComponent(explainerId)}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ template: id }),
+        body: JSON.stringify({ template: id, colors: draft }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -150,7 +176,10 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
         return;
       }
       const applied = options?.find(option => option.id === id);
-      if (applied) onChange?.(id, applied.preview);
+      const { explainer } = await res.json();
+      if (!explainer || !applied) throw new Error("Missing saved design");
+      remember(id);
+      onChange?.(id, applied.preview, explainer);
       closePicker();
     } catch {
       setError("Could not switch the visual direction. Try again.");
@@ -165,6 +194,10 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
   const visible = useMemo(() => {
     if (!options) return [];
     const byId = new Map(options.map(option => [option.id, option]));
+    if (category === "Favorites" || category === "Recent") {
+      const ids = category === "Favorites" ? library.favorites : library.recent;
+      return ids.flatMap(id => byId.get(id) ?? []);
+    }
     return options.flatMap(option => {
       if (category !== "All" && option.category !== category) return [];
       const diagram = diagramFor(option.id);
@@ -172,7 +205,8 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
       if (diagram.palette.id !== palette.id) return [];
       return [{ ...option, recommendation: byId.get(diagram.layout)?.recommendation }];
     }).sort((a, b) => (a.recommendation?.rank ?? 99) - (b.recommendation?.rank ?? 99));
-  }, [category, options, palette]);
+  }, [category, options, palette, library]);
+  const actions = { favorites: library.favorites, toggle, compare, canPreview: panels.length > 0 && !saving };
 
   return (
     <>
@@ -180,6 +214,9 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
         ref={triggerRef}
         type="button"
         onClick={() => {
+          setPair(null);
+          setError(null);
+          load();
           setPalette(diagramFor(current)?.palette ?? DIAGRAM_PALETTES[0]);
           setOpen(true);
         }}
@@ -213,16 +250,17 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
             <div className="sticky top-0 z-10 border-b border-paper-line bg-paper/95 px-4 py-4 backdrop-blur-xl sm:px-8 sm:py-6">
               <div className="flex items-start justify-between gap-6">
                 <div>
-                  <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-deep">Design direction</div>
-                  <h2 id="template-picker-title" className="font-display text-[28px] font-medium leading-[.98] tracking-[-0.03em] text-ink sm:text-4xl">Choose a mature visual direction.</h2>
-                  <p className="mt-2 max-w-2xl text-[13px] leading-5 text-ink-soft sm:text-sm sm:leading-6">
-                    {category === "Diagrams"
-                      ? "Try a palette, then choose a layout to apply it."
-                      : <>Preview your story. Compare {DIAGRAM_PALETTES.length} palettes in Diagrams.</>}
+                  <h2 id="template-picker-title" className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+                    {pair ? "Compare designs" : "Choose a design"}
+                  </h2>
+                  <p className="mt-1 text-xs leading-5 text-ink-soft sm:text-sm">
+                    {pair ? "Preview the same panel in two designs. Apply one to update your story."
+                      : category === "Diagrams" ? "Try a palette, then choose a layout."
+                      : "Preview your story before applying a template."}
                   </p>
                   {customPanelCount > 0 ? (
                     <p className="mt-2.5 inline-flex rounded-2xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-4 text-amber-900 sm:text-[11px]">
-                      {customPanelCount} canvas-customized panel{customPanelCount === 1 ? "" : "s"} will stay exactly as designed; the remaining panels adopt the new direction.
+                      {customPanelCount} canvas-customized panel{customPanelCount === 1 ? "" : "s"} will keep their artwork.
                     </p>
                   ) : null}
                 </div>
@@ -237,8 +275,18 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
               </button>
               </div>
               {options && (
-                <div className="mt-4 flex gap-2 overflow-x-auto pb-1 sm:mt-5">
-                  {["All", ...CATEGORY_ORDER.filter((c) => options.some((o) => o.category === c))].map((cat) => (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={shuffle} disabled={!panels.length || !!saving}
+                    className="rounded-full bg-ink px-4 py-2 text-xs font-semibold text-paper disabled:opacity-50">
+                    Shuffle design
+                  </button>
+                  {pair ? (
+                    <button type="button" onClick={() => { setPair(null); setError(null); requestAnimationFrame(() => dialogRef.current?.querySelector<HTMLElement>("[data-template-picker-close]")?.focus()); }} className="rounded-full border border-paper-line bg-surface px-4 py-2 text-xs font-medium">
+                      Back to templates
+                    </button>
+                  ) : (
+                  <div className="flex w-full min-w-0 gap-2 overflow-x-auto pb-1 lg:w-auto lg:flex-1">
+                  {["All", "Favorites", "Recent", "My designs", ...CATEGORY_ORDER.filter((c) => options.some((o) => o.category === c))].map((cat) => (
                     <button key={cat} type="button" aria-pressed={category === cat} onClick={() => {
                       setCategory(cat);
                       if (dialogRef.current) dialogRef.current.scrollTop = 0;
@@ -246,12 +294,15 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
                       {cat}
                     </button>
                   ))}
+                  </div>
+                  )}
                 </div>
               )}
+              {storageError && <p role="status" className="mt-2 text-xs text-coral-deep">Browser storage is unavailable. Changes to your design library are temporary.</p>}
             </div>
 
             {error && (
-              <div className="mx-5 mt-5 rounded-xl border border-coral/30 bg-coral-soft px-4 py-3 text-sm text-coral-deep sm:mx-8">
+              <div role="alert" className="mx-5 mt-5 rounded-xl border border-coral/30 bg-coral-soft px-4 py-3 text-sm text-coral-deep sm:mx-8">
                 {error}
               </div>
             )}
@@ -262,6 +313,14 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
               </div>
             ) : (
               <div className="p-5 sm:p-8">
+                {pair && panels.length ? (
+                  <DesignComparison {...{ pair, panels, options, explainerId, current }} change={setPair} onPick={pick} busy={!!saving} />
+                ) : category === "My designs" ? (
+                  <SavedDesigns {...{ library, update, current, colors, options, compare }} canPreview={!!panels.length} />
+                ) : <>
+                {!visible.length && <p className="py-12 text-center text-sm text-ink-soft">
+                  {category === "Favorites" ? "Star a template to find it here." : "Templates you apply will appear here."}
+                </p>}
                 {category === "Diagrams" && (
                   <div className="mb-4 sm:mb-6">
                     <h3 className="sr-only">Color palette</h3>
@@ -271,6 +330,7 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
                 {category === "All" ? (
                   <div className="space-y-10">
                     <TemplateSection
+                      actions={actions}
                       title="Recommended for this story"
                       note="Ranked from your argument, evidence, audience, and publishing goal"
                       options={visible.filter((option) => option.recommendation)}
@@ -281,8 +341,9 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
                       onPick={pick}
                     />
                     <TemplateSection
-                      title="More visual directions"
-                      note="Distinct systems you can still choose at any time"
+                      actions={actions}
+                      title="More templates"
+                      note="Compare any two templates using the same story panel"
                       options={visible.filter((option) => !option.recommendation)}
                       explainerId={explainerId}
                       previewSectionId={previewSectionId}
@@ -292,20 +353,22 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
                     />
                   </div>
                 ) : (
-                  <div className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
+                  <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3">
                     {visible.map((opt) => (
                         <TemplateCard
+                          actions={actions}
                           key={opt.id}
                           option={opt}
                           explainerId={explainerId}
                           previewSectionId={previewSectionId}
                           isCurrent={opt.id === (current ?? "swiss-poster")}
                           isSaving={saving === opt.id}
-                          onPick={() => opt.locked ? window.alert("This identity is part of Readopp Pro. Checkout will be connected in the billing phase.") : opt.available && pick(opt.id)}
+                          onPick={() => pick(opt.id)}
                         />
                     ))}
                   </div>
                 )}
+                </>}
               </div>
             )}
           </div>
@@ -322,7 +385,15 @@ function humanizeTemplateId(id: TemplateId): string {
     .join(" ");
 }
 
+interface CardActions {
+  favorites: TemplateId[];
+  toggle: (id: TemplateId) => void;
+  canPreview: boolean;
+  compare: (choice: Choice) => void;
+}
+
 function TemplateSection({
+  actions,
   title,
   note,
   options,
@@ -332,6 +403,7 @@ function TemplateSection({
   saving,
   onPick,
 }: {
+  actions: CardActions;
   title: string;
   note: string;
   options: TemplateOption[];
@@ -350,21 +422,18 @@ function TemplateSection({
       </div>
       <div
         data-testid="template-card-rail"
-        className="-mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3"
+        className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3"
       >
         {options.map((option) => (
           <TemplateCard
+            actions={actions}
             key={option.id}
             option={option}
             explainerId={explainerId}
             previewSectionId={previewSectionId}
             isCurrent={option.id === (current ?? "swiss-poster")}
             isSaving={saving === option.id}
-            onPick={() =>
-              option.locked
-                ? window.alert("This identity is part of Readopp Pro. Checkout will be connected in the billing phase.")
-                : option.available && onPick(option.id)
-            }
+            onPick={() => onPick(option.id)}
           />
         ))}
       </div>
@@ -385,6 +454,7 @@ const CATEGORY_ORDER: string[] = [
 ];
 
 function TemplateCard({
+  actions,
   option,
   explainerId,
   previewSectionId,
@@ -392,6 +462,7 @@ function TemplateCard({
   isSaving,
   onPick,
 }: {
+  actions: CardActions;
   option: TemplateOption;
   explainerId: string;
   previewSectionId: string | null;
@@ -399,7 +470,8 @@ function TemplateCard({
   isSaving: boolean;
   onPick: () => void;
 }) {
-  const disabled = !option.available || isSaving || isCurrent;
+  const favorite = actions.favorites.includes(option.id);
+  const disabled = !option.available || isSaving || isCurrent || option.locked || !actions.canPreview;
   return (
     <article
       data-template-card-id={option.id}
@@ -454,10 +526,17 @@ function TemplateCard({
               ) : null}
             </div>
           </div>
-          <div className="font-mono text-[9px] uppercase tracking-[.14em] text-ink-muted">
-            {option.category}
-          </div>
+          <button type="button" aria-label={"Favorite " + option.name} aria-pressed={favorite}
+            onClick={() => actions.toggle(option.id)}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-paper-line text-xl text-ink-soft hover:bg-paper aria-pressed:bg-amber-100 aria-pressed:text-amber-900">
+            <span aria-hidden>{favorite ? "★" : "☆"}</span>
+          </button>
         </div>
+        <div className="flex gap-2">
+        <button type="button" disabled={!actions.canPreview} onClick={() => actions.compare({ id: option.id })}
+          aria-label={"Compare " + option.name} className="rounded-xl border border-paper-line px-3 text-xs font-semibold text-ink hover:bg-paper disabled:opacity-50">
+          Compare
+        </button>
         <button
           type="button"
           data-template-id={option.id}
@@ -475,11 +554,13 @@ function TemplateCard({
           {isSaving
             ? "Applying…"
             : isCurrent
-              ? "Current direction"
+              ? "Current"
+              : option.locked ? "Pro template"
               : option.available
                 ? `Use ${option.name}`
                 : "Coming soon"}
         </button>
+        </div>
         <div className="min-h-10 text-xs leading-5 text-ink-soft line-clamp-2">{option.tagline}</div>
         {option.recommendation && (
           <div className="space-y-2 rounded-xl bg-sky-soft px-3 py-2.5 text-[10px] leading-4 text-sky-deep">

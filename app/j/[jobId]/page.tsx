@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExportSheet } from "@/components/ExportSheet";
 import { PanelStream } from "@/components/PanelStream";
+import { isCanvasOverride } from "@/lib/templates/canvasOverride";
+import { storyColors } from "@/lib/shared/storyColors";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { WorkingScene } from "@/components/WorkingScene";
@@ -187,6 +189,8 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
             <TemplatePicker
               explainerId={scene.explainer.id}
               current={templateOverride ?? scene.explainer.template}
+              colors={storyColors(scene.explainer)}
+              panels={scene.explainer.panels.filter(p => !isCanvasOverride(p.content))}
               onChange={(next) => setTemplateOverride(next)}
             />
             <button

@@ -5,7 +5,7 @@ import { diagramFor, diagramId, diagramPaper, DIAGRAM_PALETTES, type DiagramPale
 import { PaletteGrid } from "./DiagramPalettes";
 import type { TemplateId } from "@/lib/shared/schemas";
 import {
-  contrastRatio, DARK_PAPER, hasColors, hexColor, paletteTheme, resolveColors, StoryColorsSchema,
+  contrastRatio, designSuggestions, DARK_PAPER, hasColors, hexColor, paletteTheme, resolveColors, StoryColorsSchema,
   type ColorDefaults, type StoryColors,
 } from "@/lib/shared/storyColors";
 
@@ -101,6 +101,7 @@ function ColorDialog({ template, defaults: original, value, preview, onApply, sa
   const controls = useRef<HTMLFieldSetElement>(null);
   const [draftTemplate, setDraftTemplate] = useState(template);
   const [draft, setDraft] = useState<StoryColors>(value ?? {});
+  const [suggestionSeed, setSuggestionSeed] = useState<string>();
   const [custom, setCustom] = useState(isCustomBackground(value?.background));
   const [saved, setSaved] = useState(loadPalettes);
   const [name, setName] = useState("");
@@ -130,6 +131,7 @@ function ColorDialog({ template, defaults: original, value, preview, onApply, sa
   }, []);
 
   function change(update: StoryColors, customMode = update.background === draft.background ? custom : isCustomBackground(update.background)) {
+    setSuggestionSeed(undefined);
     setCustom(customMode);
     setDraft(update);
     setError("");
@@ -228,6 +230,21 @@ function ColorDialog({ template, defaults: original, value, preview, onApply, sa
                 onClick={() => settings.current?.scrollIntoView({ block: "start" })}>
                 Customize
               </button>
+            </div>
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">From your accent</h3>
+              <div role="group" aria-label="From your accent" className="grid grid-cols-3 gap-2">
+                {designSuggestions(suggestionSeed ?? theme.accent, palette?.id).map(({ name, colors }) => (
+                  <button type="button" key={name} onClick={() => {
+                    change(colors);
+                    setSuggestionSeed(suggestionSeed ?? theme.accent);
+                  }} aria-pressed={colors.background === draft.background && colors.accent === draft.accent}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-paper-line text-xs font-semibold aria-pressed:ring-2 aria-pressed:ring-ink"
+                    style={{ background: colors.background, color: colors.foreground }}>
+                    <span className="h-3 w-3 rounded-full" style={{ background: colors.accent }} />{name}
+                  </button>
+                ))}
+              </div>
             </div>
             <div>
               <PaletteGrid compact selected={selected} onSelect={choosePalette} />
