@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { CreateJobRequestSchema } from "@/lib/shared/schemas";
 import { createJob, findCachedExplainer, cacheKeyFor, completeJob } from "@/lib/store";
 import { enqueueJob } from "@/lib/pipeline/runner";
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ jobId: job.id, cached: true }, { status: 201 });
   }
 
-  enqueueJob(job.id);
+  waitUntil(enqueueJob(job.id));
 
   return NextResponse.json({ jobId: job.id, cached: false }, { status: 201 });
 }

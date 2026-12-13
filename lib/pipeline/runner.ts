@@ -11,7 +11,8 @@
  * `register()` hook (instrumentation.ts), which runs once at server boot
  * OUTSIDE any request. The pump — and every job it kicks off — therefore lives
  * in a process-owned async context that no request teardown can reach. Routes
- * only `enqueueJob` (a synchronous push + wake).
+ * pass the completion promise to waitUntil before returning their response
+ * so the host keeps the process alive while the pump drains the job.
  *
  * The job runner is injected via `registerJobRunner` rather than imported here
  * on purpose. Instrumentation imports this module, so its import graph is
@@ -30,11 +31,16 @@
  */
 type JobRunner = (jobId: string) => Promise<void>;
 
+interface PendingJob {
+  completion: Promise<void>;
+  finish: () => void;
+  rerun: boolean;
+}
+
 interface RunnerState {
   runJobImpl: JobRunner | null;
   queue: string[];
-  queued: Set<string>;
-  rerunRequested: Set<string>;
+  queued: Map<string, PendingJob>;
   wake: (() => void) | null;
   started: boolean;
   active: number;
@@ -49,8 +55,7 @@ const state: RunnerState =
   (globalForRunner.__readoppRunner = {
     runJobImpl: null,
     queue: [],
-    queued: new Set<string>(),
-    rerunRequested: new Set<string>(),
+    queued: new Map<string, PendingJob>(),
     wake: null,
     started: false,
     active: 0,
@@ -64,19 +69,23 @@ export function registerJobRunner(fn: JobRunner): void {
 export function enqueueJob(
   jobId: string,
   options: { requeueIfRunning?: boolean } = {}
-): void {
+): Promise<void> {
   // Most duplicate triggers are harmless and should remain idempotent. Brief
   // approval is different: it can land in the tiny window after brief.ready
   // was persisted but before the first runner invocation has left runOne().
   // Remember that handoff and run the job once more after the current pass
   // exits, otherwise an accepted brief can stay queued forever.
-  if (state.queued.has(jobId)) {
-    if (options.requeueIfRunning) state.rerunRequested.add(jobId);
-    return;
+  const existing = state.queued.get(jobId);
+  if (existing) {
+    if (options.requeueIfRunning) existing.rerun = true;
+    return existing.completion;
   }
-  state.queued.add(jobId);
+  let finish!: () => void;
+  const completion = new Promise<void>((resolve) => { finish = resolve; });
+  state.queued.set(jobId, { completion, finish, rerun: false });
   state.queue.push(jobId);
   state.wake?.();
+  return completion;
 }
 
 async function runOne(jobId: string): Promise<void> {
@@ -94,9 +103,14 @@ async function runOne(jobId: string): Promise<void> {
     console.error(`[readopp] runJob(${jobId}) crashed`, err);
   } finally {
     state.active -= 1;
-    const rerun = state.rerunRequested.delete(jobId);
-    state.queued.delete(jobId);
-    if (rerun) enqueueJob(jobId);
+    const pending = state.queued.get(jobId)!;
+    if (pending.rerun) {
+      pending.rerun = false;
+      state.queue.push(jobId);
+    } else {
+      state.queued.delete(jobId);
+      pending.finish();
+    }
     state.wake?.();
   }
 }
