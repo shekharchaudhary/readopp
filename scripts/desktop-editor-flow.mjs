@@ -754,7 +754,7 @@ async function main() {
   const templateTrigger = page.getByRole("button", { name: /Adaptive Editorial/ });
   await templateTrigger.focus();
   await templateTrigger.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Choose a mature visual direction." });
+  const dialog = page.getByRole("dialog", { name: "Choose a design" });
   await dialog.waitFor({ state: "visible" });
   await page.waitForFunction(
     () => {

@@ -1,3 +1,4 @@
+import type { DiagramShape } from "./diagramDrawing";
 import type {
   BrandKit,
   Explainer,
@@ -66,6 +67,10 @@ export interface TemplateDef {
     fontFamily: string;
   };
 
+  /** Uses resolved theme tokens directly, without stylesheet rewriting. */
+  nativeColors?: boolean;
+  /** Shared geometry for native editing and standalone export. */
+  drawPanel?(input: PanelRenderInput): DiagramShape[];
   renderPanel(input: PanelRenderInput): Promise<string>;
   renderAttribution(input: AttributionRenderInput): Promise<string>;
   /**

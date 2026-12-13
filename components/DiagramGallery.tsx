@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  DIAGRAM_LAYOUTS, DIAGRAM_NAMES, DIAGRAM_PALETTES, diagramId, diagramPaper,
+  DIAGRAM_LAYOUTS, DIAGRAM_NAMES, DIAGRAM_PALETTES, diagramId, diagramPaper, diagramFor,
   type DiagramLayout, type DiagramPalette,
 } from "@/lib/shared/diagramPalettes";
 import { DiagramPalettes } from "./DiagramPalettes";
@@ -20,7 +20,7 @@ export function DiagramGallery() {
   const background = diagramPaper(palette);
 
   return (
-    <section id="diagrams" className="mb-12 scroll-mt-24 rounded-2xl border border-paper-line bg-surface p-4 sm:p-7" aria-labelledby="diagram-title">
+    <section id="diagrams" className="mb-12 scroll-mt-2 rounded-2xl border border-paper-line bg-surface p-4 sm:p-7" aria-labelledby="diagram-title">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-medium tracking-tight text-ink" id="diagram-title">Diagram templates</h2>
         <span className="text-xs text-ink-muted">{DIAGRAM_LAYOUTS.length} layouts · {DIAGRAM_PALETTES.length} palettes</span>
@@ -44,8 +44,11 @@ export function DiagramGallery() {
           ))}
         </div>
         <ColorStudio sample template={id} defaults={{ background, foreground: INK, accent: palette.ink }}
-          value={colors} preview={draft => <DiagramSpecimen id={id} colors={draft} />}
-          onApply={async next => setColors(next ?? undefined)}
+          value={colors} preview={(draft, template) => <DiagramSpecimen id={diagramFor(template)!.id} colors={draft} />}
+          onApply={async (next, template) => {
+            setPalette(diagramFor(template)!.palette);
+            setColors(next ?? undefined);
+          }}
           note="Save a palette here to use it in any story in this browser." />
       </div>
       <div id="diagram-example" className="overflow-x-auto rounded-xl border border-paper-line">

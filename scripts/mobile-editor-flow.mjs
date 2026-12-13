@@ -589,7 +589,7 @@ async function main() {
   assert(alternativeTemplate, "no usable alternate recommended template was offered");
 
   await page.getByRole("button", { name: /Adaptive Editorial/ }).click();
-  const templateDialog = page.getByRole("dialog", { name: "Choose a mature visual direction." });
+  const templateDialog = page.getByRole("dialog", { name: "Choose a design" });
   await templateDialog.waitFor({ state: "visible" });
   assert(
     (await templateDialog.evaluate((element) => element.scrollTop)) <= 1,

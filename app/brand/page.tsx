@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Nav } from "@/components/marketing/Nav";
+import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 import type { BrandFont, BrandKit } from "@/lib/shared/schemas";
 
 const FONT_OPTIONS: { value: BrandFont; label: string; preview: string }[] = [
@@ -108,6 +109,7 @@ export default function BrandPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `Save failed (${res.status})`);
       setSavedAt(new Date().toISOString());
+      notifyLibrarySaved();
     } catch (e) {
       setError((e as Error).message || "Save failed.");
     } finally {

@@ -971,7 +971,7 @@ function diagramElement(shape: DiagramShape): SceneElement {
   if (shape.type === "text") {
     return {
       ...text(shape.original, x, y, w, shape.size, shape.color, {
-        align: shape.align, bold: shape.bold, lineHeight: LINE_HEIGHT,
+        family: shape.family, align: shape.align, bold: shape.bold, lineHeight: LINE_HEIGHT,
       }),
       text: shape.lines.join("\n"), height: h,
     };
@@ -997,6 +997,15 @@ export function createEditableTemplateScene(input: SceneInput): Record<string, u
     return {
       type: "excalidraw", version: 2, source: "readopp-template", readoppLayout: "architecture",
       elements: shapes.map(diagramElement), appState: { viewBackgroundColor: colors?.background ?? diagramPaper(diagram.palette) }, files: {},
+    };
+  }
+  const template = getTemplate(input.template);
+  if (template.drawPanel) {
+    const shapes = template.drawPanel({ ...input, format: "square" });
+    return {
+      type: "excalidraw", version: 2, source: "readopp-template",
+      elements: shapes.map(diagramElement),
+      appState: { viewBackgroundColor: colors?.background ?? template.preview.background }, files: {},
     };
   }
   const style = styleFor(input);

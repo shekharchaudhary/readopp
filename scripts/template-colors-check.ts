@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { canvasSeedVersion } from "../lib/editor/canvasSeed";
 import { createEditableTemplateScene } from "../lib/editor/templateScene";
 import { buildVideoHtml } from "../lib/export/buildVideoHtml";
-import { diagramFor } from "../lib/shared/diagramPalettes";
+import { diagramFor, DIAGRAM_PALETTES } from "../lib/shared/diagramPalettes";
 import { ExplainerSchema, type Explainer, type RenderedPanel } from "../lib/shared/schemas";
 import {
-  contrastRatio, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
+  contrastRatio, designSuggestions, paletteTheme, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
 } from "../lib/shared/storyColors";
 import { markCanvasOverride, renderPanelWithCanvasOverride } from "../lib/templates/canvasOverride";
+import { renderLibraryCover } from "../lib/templates/libraryCover";
 import { getTemplate, listAvailableTemplates } from "../lib/templates/registry";
 import { templateColors } from "../lib/templates/templateColors";
 
@@ -43,6 +44,32 @@ async function main() {
     assert.ok(contrastRatio(theme.accentText, paper) >= 4.5);
     assert.equal(theme.accent, paper);
   }
+  for (const seed of ["#888888", "#FFFFFF", "#000000", ...DIAGRAM_PALETTES.map(p => p.ink)]) {
+    const suggestions = designSuggestions(seed, "classic");
+    assert.equal(new Set(suggestions.map(s => s.colors.background)).size, 3);
+    for (const { colors } of suggestions) {
+      assert.ok(StoryColorsSchema.safeParse(colors).success);
+      assert.ok(contrastRatio(colors.background, colors.foreground) >= 4.5);
+      assert.equal(colors.stages?.length, 4);
+      assert.ok(!designSuggestions(seed)[0].colors.stages);
+    }
+  }
+  const editorial = getTemplate("editorial-report");
+  const themes = new Set<string>();
+  for (const palette of DIAGRAM_PALETTES) {
+    const colors = StoryColorsSchema.parse(paletteTheme(palette));
+    themes.add(JSON.stringify(colors));
+    const themed = { ...story, template: editorial.id, panels: setPanelColors(story.panels, colors) };
+    const theme = templateColors(editorial, themed);
+    assert.equal(theme.background === "transparent", palette.family === "Neon", palette.name);
+    assert.equal(theme.accent, palette.ink, palette.name);
+    assert.ok(contrastRatio(theme.foreground, theme.paper) >= 4.5, palette.name);
+    const rendered = await renderPanelWithCanvasOverride(editorial, input(themed));
+    for (const color of [theme.foreground, theme.background, theme.accent]) {
+      assert.ok(rendered.includes(color), palette.name + " missing " + color);
+    }
+  }
+  assert.equal(themes.size, DIAGRAM_PALETTES.length, "Each editorial theme must map back to one palette.");
   const diagramColors: StoryColors = { ...dark, stages: ["#0A1333", "#FFBBCC", "#33CCFF", "#FCA937"], focus: "#AB369B", paletteId: "classic" };
   const panels = setPanelColors([panel, { ...panel, sectionId: "second" }], diagramColors);
   const reordered = { ...story, panels: panels.reverse() };
@@ -51,6 +78,29 @@ async function main() {
   assert.deepEqual(storyColors(reordered, "swiss-poster"), dark);
   assert.equal(templateColors(getTemplate("color-roadmap"), reordered, null, "#C91473").accent, "#C91473");
   assert.notEqual(canvasSeedVersion(panel, "swiss-poster"), canvasSeedVersion(panels[1], "swiss-poster"));
+
+  const magazine: Explainer = {
+    ...story, template: "magazine-cover",
+    panels: setPanelColors([panel, { ...panel, sectionId: "next", heading: "A different chapter" }], dark),
+  };
+  const cover = await renderLibraryCover(magazine, null);
+  assert.equal(cover?.label, "Magazine Cover");
+  assert.ok(cover.srcDoc);
+  assert.ok(cover.srcDoc.includes(panel.heading));
+  assert.ok(cover.srcDoc.includes("1/2"));
+  assert.ok(!cover.srcDoc.includes("A different chapter"));
+  const reorderedCover = await renderLibraryCover({ ...magazine, panels: [...magazine.panels].reverse() }, null);
+  assert.ok(reorderedCover?.srcDoc?.includes("A different chapter"));
+  const canvasPanel = { ...panel, content: markCanvasOverride('<svg data-readopp-paper="#FFEEDD"/>') };
+  const canvasCover = await renderLibraryCover({ ...magazine, panels: [canvasPanel] }, null);
+  assert.equal(canvasCover?.label, "Custom canvas");
+  assert.ok(canvasCover?.srcDoc?.includes("background:#FFEEDD"));
+  const large = { ...story, panels: [{ ...canvasPanel, content: canvasPanel.content + " ".repeat(60000) }] };
+  const first = await renderLibraryCover(large, null);
+  const changed = await renderLibraryCover({ ...large, updatedAt: "new-version" }, null);
+  assert.ok(first?.src && changed?.src);
+  assert.ok(first.src.startsWith("/api/explainers/colors-test/panels/guide/template-html?format=square"));
+  assert.notEqual(first.src, changed?.src);
 
   for (const template of templates) {
     const id = template.id;
@@ -68,7 +118,26 @@ async function main() {
     for (const format of ["square", "vertical", "landscape"] as const) {
       const args = { ...input(custom), format };
       const html = await renderPanelWithCanvasOverride(template, args);
+      if (format === "square") {
+        const preview = await renderLibraryCover(custom, null);
+        assert.equal(preview?.srcDoc, html, id + " library cover should match the saved first panel");
+      }
       const source = await template.renderAttribution(args);
+      if (template.drawPanel) {
+        assert.ok(source.includes(story.title), id + " source should use story title");
+        assert.ok(!source.includes(panel.heading), id + " source should omit panel heading");
+        const shapes = template.drawPanel(args);
+        const text = shapes.filter(shape => shape.type === "text");
+        for (const value of [panel.heading, "Collect", "Review", "Draft", "Publish"]) {
+          assert.ok(text.some(t => t.original === value && t.lines.join(" ") === value), id + " missing " + value);
+        }
+        const items = Array.from({ length: 10 }, (_, i) => ({ title: "Entry " + i, detail: "Details" }));
+        const index = template.drawPanel({ ...args, panel: { ...args.panel, copyOverrides: { items } } });
+        for (const item of items) assert.ok(index.some(s => s.type === "text" && s.original === item.title));
+        const edited = { ...args.panel, copyOverrides: { primary: "Custom copy", items: [] } };
+        const updated = await template.renderPanel({ ...args, panel: edited });
+        assert.ok(updated.includes("Custom copy") && !updated.includes("Collect"), id + " edited copy");
+      }
       for (const color of Object.values(dark)) {
         assert.ok(html.includes(color), id + " " + format + " missing " + color);
         assert.ok(source.includes(color), id + " " + format + " attribution missing " + color);
@@ -97,7 +166,7 @@ async function main() {
   const transparent = { ...story, panels: setPanelColors(story.panels, { background: "transparent" }) };
   const opaqueVideo = await buildVideoHtml({ template, explainer: transparent, format: "vertical" });
   assert.ok(opaqueVideo.html.includes("background: #FFFFFF"));
-  console.log("Passed " + templates.length + " templates across three formats, source slides, native scenes, resets and video colors.");
+  console.log("Passed " + templates.length + " templates across three formats, library covers, source slides, native scenes, resets and video colors.");
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

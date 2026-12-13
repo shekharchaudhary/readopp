@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { waitUntil } from "@vercel/functions";
 import { z } from "zod";
 import { EditorialBriefSchema } from "@/lib/shared/schemas";
 import { emitEvent, getJob, updateJob } from "@/lib/store";
@@ -43,7 +44,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       type: "job.status",
       data: { status: "queued" },
     });
-    enqueueJob(params.id, { requeueIfRunning: true });
+    waitUntil(enqueueJob(params.id, { requeueIfRunning: true }));
   }
   return NextResponse.json({ job: updated });
 }

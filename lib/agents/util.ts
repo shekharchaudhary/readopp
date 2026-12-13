@@ -4,6 +4,7 @@
  */
 
 import type { ZodIssue, ZodTypeAny, z } from "zod";
+import { ModelServiceError } from "../anthropic";
 
 export function extractJson(text: string): string {
   let s = text.trim();
@@ -30,6 +31,8 @@ export async function withRetry<T>(
     try {
       return await produce(lastError);
     } catch (e) {
+      // callMessages already retried transient failures. Only retry bad output.
+      if (e instanceof ModelServiceError) throw e;
       lastError = (e as Error).message.slice(0, 1200);
       if (attempt === 1) {
         throw new Error(`${label} failed after retry: ${lastError}`);

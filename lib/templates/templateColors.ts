@@ -16,36 +16,11 @@ function identityRules(id: TemplateId, theme: ReturnType<typeof resolveColors>) 
   const { background, foreground: ink, accent, accentText, muted, surface, onAccent, paper, rule } = theme;
   switch (id) {
     case "receipt": return `.receipt{background-color:${background}} .stamp{opacity:1}`;
-    case "index-card": return `.card{background-color:${background}} .card::before{width:3px;background:${accent}} .card::after{background:${surface}}`;
-    case "notebook-cell": return `.out-tag{color:${accentText}}`;
     case "new-yorker-frame": return `.frame{border-color:${accent}} .top .name{color:${accentText}}`;
-    case "editorial-brutalist": return `
-      .page,.headline,.body{color:${ink}} .num{color:${accentText}} .headline .dot{background:${accent}}
-      .stack{grid-template-columns:minmax(0,1fr) auto} .stack .headline{font-size:min(10vw,10vh)} .num{font-size:24vw}
-      .footer{border-color:${ink}}
-      .src-url{background:${accent};color:${onAccent}}`;
     case "galaxy-brain": return `
       .page,.tier-label,.headline,.src-url{color:${ink}} .body,.footer{color:${muted}}
       .top{color:${accentText}} .gauge .bar{background:${rule}} .gauge .bar.lit{background:${accent}}
       .sparkles circle{fill:${accent}}`;
-    case "aurora-glass": return `
-      .headline{background-image:linear-gradient(92deg,${ink} 35%,${accentText})}
-      .top,.body,.footer,.src-label{color:${muted}} .top .pill,.src-url{color:${accentText}}
-      .top .pill{border-color:${accent}} .card{border-color:${rule}}`;
-    case "bento-grid": return `
-      .tile,.content.textonly,.url-tile{background:${surface}} .numtile{background:${accent};color:${onAccent}}
-      .kicker,.url-tile .lab{color:${accentText}} .src-url{color:${ink}}`;
-    case "sticky-notes": return `
-      .note .ink{color:#1F1F1F} .note.big,.note.center{background:${accent}!important;border-color:${accentText}!important}
-      .note.big .ink,.note.center .ink{color:${onAccent}}`;
-    case "tabloid-splash": return `
-      .mast .brand,.src-url{color:${paper};background:${ink}} .kicker{background:${accent};color:${onAccent}}
-      .headline .hit,.lead strong{color:${onAccent}} .lead{border-color:${accent}}`;
-    case "highlighter-reader": return `
-      .highlight{background-image:linear-gradient(${accent}44,${accent}44)}
-      .passage-highlight{color:${onAccent}} .margin-note,.margin-arrow,.attr-label{color:${accentText}}`;
-    case "kindle-highlight": return `.passage .h{background-image:linear-gradient(${accent}44,${accent}44)}`;
-    case "risograph-zine": return `.top .blue,.src-url,.halftone-label{color:${ink}} .ribbon{color:${onAccent};background:${accent}}`;
     case "swiss-poster": return `.split article.after,.framework-step>span{color:${onAccent}}`;
     case "tachyon": return `.qr,.attribution-qr,.brand-logo{background:white} .index-tag{color:${muted}!important}`;
     case "data-story": return `
@@ -70,7 +45,7 @@ function applyColors(html: string, template: TemplateDef, colors: StoryColors, t
   tokens.set(preview.background, paper);
   tokens.set(preview.foreground, foreground);
   tokens.set(preview.accent, accent);
-  const page = colors.background !== undefined || template.id === "editorial-brutalist" ? `
+  const page = colors.background !== undefined ? `
     html,body,body>.page,body>.desk,body>.outer{background:${background}!important}
     body>.page::before,body>.page::after{background:none!important}` : "";
   return html.replace(/<style>([\s\S]*?)<\/style>/i, (_, css: string) => {
@@ -92,7 +67,7 @@ function applyColors(html: string, template: TemplateDef, colors: StoryColors, t
 }
 
 export function withStoryColors(template: TemplateDef): TemplateDef {
-  if (template.category === "Diagrams") return template; // SVGs use native shape colors.
+  if (template.category === "Diagrams" || template.drawPanel || template.nativeColors) return template;
   function render<T extends { explainer: Explainer; brand?: BrandKit | null }>(
     renderer: (input: T) => Promise<string>, input: T, panelAccent?: string
   ) {

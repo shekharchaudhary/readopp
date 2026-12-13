@@ -127,7 +127,7 @@ async function main() {
   await templateTrigger.waitFor({ state: "visible" });
   await templateTrigger.click();
   const dialog = page.getByRole("dialog", {
-    name: "Choose a mature visual direction.",
+    name: "Choose a design",
   });
   await dialog.waitFor({ state: "visible" });
   const cards = dialog.locator('[data-template-card-id]');
@@ -173,6 +173,18 @@ async function main() {
     (await storedTemplate()) === originalTemplate,
     "tapping a preview unexpectedly changed the template"
   );
+
+  console.log("→ favorite, compare and shuffle without changing the story");
+  await firstCard.locator('button[aria-label^="Favorite "]').click();
+  await dialog.getByRole("button", { name: "Favorites", exact: true }).click();
+  assert(await cards.count() === 1, "favorite missing from its collection");
+  await cards.first().locator('button[aria-label^="Compare "]').click();
+  await dialog.locator('[data-preview-state="ready"]').nth(1).waitFor();
+  await dialog.getByRole("button", { name: "Shuffle design" }).click();
+  await dialog.locator('[data-preview-state="ready"]').nth(1).waitFor();
+  assert(await storedTemplate() === originalTemplate, "preview persisted before apply");
+  await dialog.getByRole("button", { name: "Back to templates" }).click();
+  await dialog.getByRole("button", { name: "All", exact: true }).click();
 
   console.log("→ explicit action persists the selected direction");
   const alternative = dialog

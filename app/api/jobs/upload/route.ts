@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { waitUntil } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { isApiKeyConfigured } from "@/lib/anthropic";
 import { extractUploadedDocument } from "@/lib/documents/extractUpload";
@@ -170,7 +171,7 @@ export async function POST(req: Request) {
   // orchestrator and keep the same progress UI for every source type.
   if (preparedArticle) stashPreIngested(job.id, preparedArticle);
   else stashPendingPdf(job.id, { buffer: buf, filename });
-  enqueueJob(job.id);
+  waitUntil(enqueueJob(job.id));
 
   return NextResponse.json({ jobId: job.id, cached: false }, { status: 201 });
 }

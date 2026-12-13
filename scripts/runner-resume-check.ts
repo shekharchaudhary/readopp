@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {
   enqueueJob,
   registerJobRunner,
@@ -6,6 +7,7 @@ import {
 
 async function main() {
   let runs = 0;
+  let secondRunFinished = false;
   let releaseFirst: (() => void) | undefined;
   const firstRunStarted = new Promise<void>((resolve) => {
     registerJobRunner(async () => {
@@ -15,23 +17,26 @@ async function main() {
         await new Promise<void>((release) => {
           releaseFirst = release;
         });
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        secondRunFinished = true;
       }
     });
   });
 
   startRunner();
-  enqueueJob("approval-race");
+  const first = enqueueJob("approval-race");
+  assert.equal(enqueueJob("approval-race"), first);
   await firstRunStarted;
 
   // Simulate approval arriving after brief.ready is visible but before the
   // runner's first invocation has returned.
-  enqueueJob("approval-race", { requeueIfRunning: true });
+  const resumed = enqueueJob("approval-race", { requeueIfRunning: true });
+  assert.equal(resumed, first);
   releaseFirst?.();
 
-  const deadline = Date.now() + 2_000;
-  while (runs < 2 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
+  await resumed;
+  assert.ok(secondRunFinished, "waitUntil must cover the approval handoff");
 
   if (runs !== 2) {
     throw new Error(`Expected one resumed run, received ${runs}.`);
@@ -47,12 +52,11 @@ async function main() {
     active -= 1;
     finished += 1;
   });
-  for (let index = 0; index < 8; index += 1) enqueueJob(`bounded-${index}`);
-  const drainDeadline = Date.now() + 2000;
-  while (finished < 8 && Date.now() < drainDeadline) await new Promise((resolve) => setTimeout(resolve, 10));
+  await Promise.all(Array.from({ length: 8 }, (_, i) => enqueueJob(`bounded-${i}`)));
   if (peak !== 2 || finished !== 8) throw new Error(`Bounded runner failed: peak=${peak}, finished=${finished}`);
   console.log("✓ eight queued jobs drain with at most two concurrent runners");
   console.log("✓ approval handoff requeues exactly once while the first run exits");
 }
 
-void main();
+const deadline = setTimeout(() => { throw new Error("Job runner stalled"); }, 2_000);
+void main().finally(() => clearTimeout(deadline));

@@ -1,4 +1,5 @@
 import type { AgentName, StreamEvent } from "@/lib/events";
+import { displayJobError } from "@/lib/errorMessages";
 import type {
   Explainer,
   JobError,
@@ -195,7 +196,7 @@ export function applyEvent(prev: SceneState, ev: StreamEvent): SceneState {
     }
     case "job.failed": {
       next.status = "failed";
-      next.error = ev.data.error;
+      next.error = displayJobError(ev.data.error);
       next.activeAgent = null;
       return next;
     }

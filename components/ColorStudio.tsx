@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { diagramFor } from "@/lib/shared/diagramPalettes";
+import { diagramFor, diagramId, diagramPaper, DIAGRAM_PALETTES, type DiagramPalette } from "@/lib/shared/diagramPalettes";
+import { PaletteGrid } from "./DiagramPalettes";
 import type { TemplateId } from "@/lib/shared/schemas";
 import {
-  contrastRatio, DARK_PAPER, hasColors, hexColor, resolveColors, StoryColorsSchema,
+  contrastRatio, designSuggestions, DARK_PAPER, hasColors, hexColor, paletteTheme, resolveColors, StoryColorsSchema,
   type ColorDefaults, type StoryColors,
 } from "@/lib/shared/storyColors";
 
 const presets = [
   ["Lapis", "#EEF3FF", "#172A54", "#345FCA"],
-  ["Ember", "#FFF1E5", "#482516", "#C84916"],
+  ["Ember light", "#FFF1E5", "#482516", "#C84916"],
   ["Olive", "#F4F5DF", "#26381F", "#677F2B"],
   ["Berry", "#FAEAF2", "#511C40", "#BA2869"],
   ["Night", "#161C34", "#F2F6FF", "#A9A1FF"],
@@ -66,8 +67,8 @@ interface Props {
   template: TemplateId;
   defaults: ColorDefaults;
   value?: StoryColors;
-  preview: (draft: StoryColors) => ReactNode;
-  onApply: (colors: StoryColors | null) => Promise<void>;
+  preview: (draft: StoryColors, template: TemplateId) => ReactNode;
+  onApply: (colors: StoryColors | null, template: TemplateId, defaults: ColorDefaults) => Promise<void>;
   sample?: boolean;
   note?: string;
 }
@@ -93,9 +94,14 @@ export function ColorStudio(props: Props) {
   );
 }
 
-function ColorDialog({ template, defaults, value, preview, onApply, sample, note, close }: Props & { close: () => void }) {
+function ColorDialog({ template, defaults: original, value, preview, onApply, sample, note, close }: Props & { close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const settings = useRef<HTMLDivElement>(null);
+  const library = useRef<HTMLParagraphElement>(null);
+  const controls = useRef<HTMLFieldSetElement>(null);
+  const [draftTemplate, setDraftTemplate] = useState(template);
   const [draft, setDraft] = useState<StoryColors>(value ?? {});
+  const [suggestionSeed, setSuggestionSeed] = useState<string>();
   const [custom, setCustom] = useState(isCustomBackground(value?.background));
   const [saved, setSaved] = useState(loadPalettes);
   const [name, setName] = useState("");
@@ -103,9 +109,16 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const diagram = diagramFor(template);
+  const diagram = diagramFor(draftTemplate);
   const palette = diagram?.palette;
+  const defaults = palette
+    ? { ...original, background: diagramPaper(palette), accent: palette.ink }
+    : original;
   const theme = resolveColors(defaults, draft);
+  const selected = palette ?? DIAGRAM_PALETTES.find(p => {
+    const colors = paletteTheme(p);
+    return colors.background === theme.background && colors.foreground === theme.foreground && colors.accent === theme.accent;
+  });
   const stages = draft.stages ?? palette?.stages;
   const focus = draft.focus ?? palette?.focus;
   const contrast = contrastRatio(theme.foreground, theme.paper);
@@ -118,6 +131,7 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
   }, []);
 
   function change(update: StoryColors, customMode = update.background === draft.background ? custom : isCustomBackground(update.background)) {
+    setSuggestionSeed(undefined);
     setCustom(customMode);
     setDraft(update);
     setError("");
@@ -129,6 +143,16 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
     const { foreground, paper } = resolveColors(defaults, next);
     if (contrastRatio(foreground, paper) < 4.5) next.foreground = undefined;
     change(next, customMode);
+  }
+
+  function choosePalette(next: DiagramPalette) {
+    if (diagram) {
+      // Use the real layout variant so the picker, canvas and exports agree.
+      setDraftTemplate(diagramId(diagram.layout, next));
+      change({}, false);
+    } else {
+      change(paletteTheme(next));
+    }
   }
 
   function storePalettes(entries: Saved[], confirmation: string) {
@@ -165,7 +189,7 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
     setBusy(true);
     setError("");
     try {
-      await onApply(hasColors(draft) ? draft : null);
+      await onApply(hasColors(draft) ? draft : null, draftTemplate, defaults);
       close();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save your colors.");
@@ -187,11 +211,45 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
         <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[1.12fr_1fr] md:grid-rows-1">
           <div className="flex items-center justify-center bg-paper-soft p-4 md:p-7">
             <div className="w-full max-w-[min(50vw,23dvh)] md:max-w-[min(420px,52dvh)]">
-              {preview(draft)}
+              {preview(draft, draftTemplate)}
             </div>
           </div>
-          <fieldset disabled={busy} className="min-h-0 min-w-0 space-y-5 overflow-y-auto px-5 py-5 md:px-7 md:py-6">
+          <fieldset ref={controls} disabled={busy} className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain px-4 pb-5 md:px-5 lg:px-7">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-paper-line bg-surface py-3">
+              <button type="button" className="text-xs font-semibold hover:underline min-[375px]:text-sm"
+                onClick={() => controls.current?.scrollTo({ top: 0 })}>
+                All {DIAGRAM_PALETTES.length} palettes
+              </button>
+              {saved.length > 0 && (
+                <button type="button" className="ml-auto min-h-8 text-xs font-medium hover:underline"
+                  onClick={() => library.current?.scrollIntoView({ block: "start" })}>
+                  Saved
+                </button>
+              )}
+              <button type="button" className="inline-flex min-h-8 items-center rounded-full border border-paper-line px-3 text-xs font-medium hover:border-ink-muted"
+                onClick={() => settings.current?.scrollIntoView({ block: "start" })}>
+                Customize
+              </button>
+            </div>
             <div>
+              <h3 className="mb-2 text-sm font-semibold">From your accent</h3>
+              <div role="group" aria-label="From your accent" className="grid grid-cols-3 gap-2">
+                {designSuggestions(suggestionSeed ?? theme.accent, palette?.id).map(({ name, colors }) => (
+                  <button type="button" key={name} onClick={() => {
+                    change(colors);
+                    setSuggestionSeed(suggestionSeed ?? theme.accent);
+                  }} aria-pressed={colors.background === draft.background && colors.accent === draft.accent}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-paper-line text-xs font-semibold aria-pressed:ring-2 aria-pressed:ring-ink"
+                    style={{ background: colors.background, color: colors.foreground }}>
+                    <span className="h-3 w-3 rounded-full" style={{ background: colors.accent }} />{name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <PaletteGrid compact selected={selected} onSelect={choosePalette} />
+            </div>
+            <div ref={settings} className="scroll-mt-16 border-t border-paper-line pt-4">
               <h3 className="mb-2 text-sm font-semibold">Background</h3>
               <div className="grid grid-cols-5 gap-1.5">
                 {[...backgrounds, ["Custom", custom ? draft.background : "#E7DBFD"] as const].map(([label, color]) => {
@@ -250,7 +308,7 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
             )}
             <div className="border-t border-paper-line pt-4">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold">Palettes</h3>
+                <h3 className="text-sm font-semibold">More presets</h3>
                 <button type="button" className="text-xs font-medium text-sky-deep hover:underline" onClick={() => setNaming(!naming)}>
                   {naming ? "Cancel" : "+ Save palette"}
                 </button>
@@ -274,7 +332,7 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
                   </button>
                 ))}
               </div>
-              {saved.length > 0 && <p className="mb-1 mt-4 text-xs text-ink-muted">Saved in this browser</p>}
+              {saved.length > 0 && <p ref={library} className="mb-1 mt-4 scroll-mt-16 text-xs text-ink-muted">Saved in this browser</p>}
               {saved.map(entry => (
                 <div key={entry.name} className="flex items-center gap-3 border-b border-paper-line py-1">
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left text-xs hover:underline" onClick={() => reuse(entry.colors)}>
@@ -291,7 +349,7 @@ function ColorDialog({ template, defaults, value, preview, onApply, sample, note
         </div>
         {error && <div role="alert" className="border-t border-paper-line px-5 pt-3 text-sm text-coral-deep">{error}</div>}
         <footer className="flex items-center justify-between gap-2 border-t border-paper-line px-5 py-3.5 sm:px-7">
-          <button type="button" disabled={busy} onClick={() => change({}, false)} className="text-xs font-medium text-ink-soft hover:underline">Reset to default</button>
+          <button type="button" disabled={busy} onClick={() => { setDraftTemplate(template); change({}, false); }} className="text-xs font-medium text-ink-soft hover:underline">Reset to default</button>
           <button type="button" disabled={busy} className="rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-paper hover:opacity-90 disabled:opacity-50" onClick={apply}>
             {busy ? "Saving…" : sample ? "Apply to sample" : "Apply to story"}
           </button>

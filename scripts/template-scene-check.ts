@@ -1,3 +1,4 @@
+import { getTemplate } from "../lib/templates/registry";
 import { createHash } from "node:crypto";
 import {
   PANEL_LAYOUT_IDS,
@@ -175,6 +176,24 @@ function assertDoesNotOverlap(
 }
 
 const fingerprints = new Set<string>();
+for (const template of [
+  "terminal-brutalist", "engineering-spec", "notebook-cell",
+  "index-card", "highlighter-reader", "editorial-brutalist",
+  "magazine-cover", "kindle-highlight", "boarding-pass",
+  "tabloid-splash", "risograph-zine", "sticky-notes",
+] as const) {
+  const input = { explainer, panel, panelIndex: 1, totalPanels: 1, template };
+  const scene = createEditableTemplateScene(input);
+  assertVisibleTextGeometry(template, scene);
+  const shapes = getTemplate(template).drawPanel?.({ ...input, format: "square" });
+  if (!shapes || shapes.length !== (scene.elements as SceneRecord[]).length) {
+    throw new Error(template + " must share its preview geometry with the editor");
+  }
+  for (const value of [panel.heading, panel.copyOverrides!.primary!, "Signal", "Context"]) {
+    if (!findTextElement(scene, value)) throw new Error(template + " missing editable text " + value);
+  }
+}
+
 for (const layout of PANEL_LAYOUT_IDS) {
   const candidate = { ...panel, layoutVariant: layout } as RenderedPanel;
   const scene = createEditableTemplateScene({

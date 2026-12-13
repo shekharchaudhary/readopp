@@ -1,4 +1,5 @@
 import { runAssembly } from "../agents/assembly";
+import { ModelServiceError } from "../anthropic";
 import { runDesignDirector } from "../agents/designDirector";
 import { runComprehension, summarizeComprehension } from "../agents/comprehension";
 import { IngestError, runIngest } from "../agents/ingest";
@@ -35,6 +36,9 @@ import type { CleanArticle, Comprehension } from "../shared/schemas";
 
 function toJobError(e: unknown): JobError {
   if (e instanceof IngestError) return e.error;
+  if (e instanceof ModelServiceError) {
+    return { reason: "model_unavailable", message: e.message };
+  }
   const msg = e instanceof Error ? e.message : String(e);
   if (/ANTHROPIC_API_KEY/.test(msg)) {
     return {

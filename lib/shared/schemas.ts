@@ -62,6 +62,8 @@ export const JobErrorReasonSchema = z.enum([
   "paywalled",
   "login_required",
   "empty_content",
+  "model_unavailable",
+  "pdf_read_failed",
   "comprehension_failed",
   "render_failed",
   "timeout",

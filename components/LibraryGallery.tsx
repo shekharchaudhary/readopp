@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { EXPORT_DIMENSIONS } from "@/lib/export/dimensions";
 import { sourceLabel } from "@/lib/shared/source";
+import type { renderLibraryCover } from "@/lib/templates/libraryCover";
 
 export interface LibraryItem {
   id: string;
@@ -11,10 +13,7 @@ export interface LibraryItem {
   url: string;
   panelCount: number;
   createdLabel: string;
-  preview: {
-    heading: string;
-    content: string;
-  } | null;
+  preview: Awaited<ReturnType<typeof renderLibraryCover>>;
 }
 
 export function LibraryGallery({ initialItems }: { initialItems: LibraryItem[] }) {
@@ -84,30 +83,27 @@ function LibraryCard({ item, index }: { item: LibraryItem; index: number }) {
   return (
     <li data-motion-item className="library-card group overflow-hidden rounded-[22px] border border-[#dedbd3] bg-white" style={{ "--library-index": index } as React.CSSProperties}>
       <Link href={`/e/${item.id}`} className="block h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7eae3f]">
-        <div className="force-light relative aspect-[4/3] overflow-hidden border-b border-[#ebe8e1] bg-[#f5f1e9]">
+        <div className="force-light relative aspect-square overflow-hidden bg-white">
           {item.preview ? (
-            <div
-              aria-hidden
-              className="panel-svg-wrap pointer-events-none absolute inset-x-0 top-0 bg-white p-4 transition-transform duration-500 group-hover:scale-[1.035]"
-              dangerouslySetInnerHTML={{ __html: item.preview.content }}
-            />
+            <LibraryCover preview={item.preview} />
           ) : (
             <TypographicPreview title={item.title} />
           )}
-          <span className="absolute left-4 top-4 rounded-full border border-black/10 bg-white/90 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.12em] text-[#6f6b64] shadow-sm backdrop-blur">
-            {String(index + 1).padStart(2, "0")}
-          </span>
         </div>
 
-        <div className="p-5">
-          <div className="flex items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-[.1em] text-[#8b877f]">
-            <span>{item.createdLabel}</span>
-            <span>{item.panelCount} panels</span>
+        <div className="border-t border-[#ebe8e1] p-5">
+          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[.1em] text-[#77736c]">
+            <span aria-hidden className="rounded-full border border-[#ebe8e1] px-2 py-1 tabular-nums">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <span className="truncate">{item.preview?.label ?? item.createdLabel}</span>
+            <span className="ml-auto shrink-0">{item.panelCount} {item.panelCount === 1 ? "panel" : "panels"}</span>
           </div>
           <h2 className="mt-4 line-clamp-2 text-xl font-bold leading-[1.12] tracking-[-.035em] text-[#484848]">
             {item.title}
           </h2>
           <p className="mt-3 line-clamp-2 text-sm leading-6 text-[#77736c]">{item.summary}</p>
+          {item.preview && <p className="mt-3 text-xs text-[#77736c]">{item.createdLabel}</p>}
           <div className="mt-5 flex items-center justify-between border-t border-[#ebe8e1] pt-4 text-xs">
             <span className="min-w-0 truncate pr-3 text-[#8b877f]">{sourceLabel(item.url)}</span>
             <span className="shrink-0 font-bold text-[#648e2e] transition-transform group-hover:translate-x-1">Open story →</span>
@@ -115,6 +111,44 @@ function LibraryCard({ item, index }: { item: LibraryItem; index: number }) {
         </div>
       </Link>
     </li>
+  );
+}
+
+function LibraryCover({ preview }: { preview: NonNullable<LibraryItem["preview"]> }) {
+  const container = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const node = container.current!;
+    const resize = new ResizeObserver(([entry]) => {
+      setScale(entry.contentRect.width / EXPORT_DIMENSIONS.square.w);
+    });
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setVisible(true);
+        visibility.disconnect();
+      }
+    }, { rootMargin: "400px" });
+    resize.observe(node);
+    visibility.observe(node);
+    return () => { resize.disconnect(); visibility.disconnect(); };
+  }, []);
+
+  return (
+    <div aria-hidden ref={container} className="pointer-events-none absolute inset-0 overflow-hidden">
+      {visible && scale > 0 && (
+        <iframe
+          key={preview.src ?? "inline"}
+          sandbox=""
+          tabIndex={-1}
+          title={preview.label + " cover"}
+          srcDoc={preview.srcDoc}
+          src={preview.src}
+          className="color-preview-grid block origin-top-left border-0"
+          style={{ width: EXPORT_DIMENSIONS.square.w, height: EXPORT_DIMENSIONS.square.h, transform: `scale(${scale})` }}
+        />
+      )}
+    </div>
   );
 }
 
