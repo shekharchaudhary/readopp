@@ -8,6 +8,7 @@ import {
   contrastRatio, paletteTheme, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
 } from "../lib/shared/storyColors";
 import { markCanvasOverride, renderPanelWithCanvasOverride } from "../lib/templates/canvasOverride";
+import { renderLibraryCover } from "../lib/templates/libraryCover";
 import { getTemplate, listAvailableTemplates } from "../lib/templates/registry";
 import { templateColors } from "../lib/templates/templateColors";
 
@@ -68,6 +69,29 @@ async function main() {
   assert.equal(templateColors(getTemplate("color-roadmap"), reordered, null, "#C91473").accent, "#C91473");
   assert.notEqual(canvasSeedVersion(panel, "swiss-poster"), canvasSeedVersion(panels[1], "swiss-poster"));
 
+  const magazine: Explainer = {
+    ...story, template: "magazine-cover",
+    panels: setPanelColors([panel, { ...panel, sectionId: "next", heading: "A different chapter" }], dark),
+  };
+  const cover = await renderLibraryCover(magazine, null);
+  assert.equal(cover?.label, "Magazine Cover");
+  assert.ok(cover.srcDoc);
+  assert.ok(cover.srcDoc.includes(panel.heading));
+  assert.ok(cover.srcDoc.includes("1/2"));
+  assert.ok(!cover.srcDoc.includes("A different chapter"));
+  const reorderedCover = await renderLibraryCover({ ...magazine, panels: [...magazine.panels].reverse() }, null);
+  assert.ok(reorderedCover?.srcDoc?.includes("A different chapter"));
+  const canvasPanel = { ...panel, content: markCanvasOverride('<svg data-readopp-paper="#FFEEDD"/>') };
+  const canvasCover = await renderLibraryCover({ ...magazine, panels: [canvasPanel] }, null);
+  assert.equal(canvasCover?.label, "Custom canvas");
+  assert.ok(canvasCover?.srcDoc?.includes("background:#FFEEDD"));
+  const large = { ...story, panels: [{ ...canvasPanel, content: canvasPanel.content + " ".repeat(60000) }] };
+  const first = await renderLibraryCover(large, null);
+  const changed = await renderLibraryCover({ ...large, updatedAt: "new-version" }, null);
+  assert.ok(first?.src && changed?.src);
+  assert.ok(first.src.startsWith("/api/explainers/colors-test/panels/guide/template-html?format=square"));
+  assert.notEqual(first.src, changed?.src);
+
   for (const template of templates) {
     const id = template.id;
     const diagram = diagramFor(id);
@@ -84,6 +108,10 @@ async function main() {
     for (const format of ["square", "vertical", "landscape"] as const) {
       const args = { ...input(custom), format };
       const html = await renderPanelWithCanvasOverride(template, args);
+      if (format === "square") {
+        const preview = await renderLibraryCover(custom, null);
+        assert.equal(preview?.srcDoc, html, id + " library cover should match the saved first panel");
+      }
       const source = await template.renderAttribution(args);
       for (const color of Object.values(dark)) {
         assert.ok(html.includes(color), id + " " + format + " missing " + color);
@@ -113,7 +141,7 @@ async function main() {
   const transparent = { ...story, panels: setPanelColors(story.panels, { background: "transparent" }) };
   const opaqueVideo = await buildVideoHtml({ template, explainer: transparent, format: "vertical" });
   assert.ok(opaqueVideo.html.includes("background: #FFFFFF"));
-  console.log("Passed " + templates.length + " templates across three formats, source slides, native scenes, resets and video colors.");
+  console.log("Passed " + templates.length + " templates across three formats, library covers, source slides, native scenes, resets and video colors.");
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

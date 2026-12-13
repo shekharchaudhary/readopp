@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { svgToExcalidrawElements } from "@/lib/editor/svgToExcalidraw";
 import { markCanvasOverride } from "@/lib/templates/canvasOverride";
+import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 
 /**
  * Full-canvas panel editor — Excalidraw mounted on /edit/[id]/[section]/.
@@ -673,6 +674,7 @@ export function EditorCanvas({
         }
         throw new Error(detail);
       }
+      notifyLibrarySaved();
     },
     [commitAsCanvasOverride, explainerId, heading, sectionId, onCommit]
   );

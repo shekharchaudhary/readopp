@@ -9,6 +9,7 @@ import { ResumeDownload } from "./ResumeDownload";
 import { TemplatePicker } from "./TemplatePicker";
 import { ColorStudio } from "./ColorStudio";
 import { TemplatedPanelPreview } from "./TemplatedPanelPreview";
+import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 import { storyColors, templateDefaults, type ColorDefaults, type StoryColors } from "@/lib/shared/storyColors";
 import { isCanvasOverride } from "@/lib/templates/canvasOverride";
 import type {
@@ -59,6 +60,11 @@ export function ExplainerView({
   const activeTemplate = explainer.template ?? DEFAULT_TEMPLATE_ID;
   const managed = explainer.panels.filter(panel => !isCanvasOverride(panel.content));
 
+  function acceptSave(saved: Explainer) {
+    setExplainer(saved);
+    notifyLibrarySaved();
+  }
+
   async function saveColors(colors: StoryColors | null, template: TemplateId, preview: ColorDefaults) {
     const res = await fetch(`/api/explainers/${encodeURIComponent(explainer.id)}`, {
       method: "PATCH",
@@ -68,7 +74,7 @@ export function ExplainerView({
     const data = await res.json();
     if (!res.ok || !data.explainer) throw new Error(data.error || "Could not save your colors.");
     if (template !== activeTemplate) setDefaults(preview);
-    setExplainer(data.explainer);
+    acceptSave(data.explainer);
   }
 
   async function patchPanel(
@@ -85,7 +91,7 @@ export function ExplainerView({
     );
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || `Save failed (${res.status})`);
-    if (data.explainer) setExplainer(data.explainer as Explainer);
+    if (data.explainer) acceptSave(data.explainer);
   }
 
   async function resetPanel(sectionId: string) {
@@ -95,14 +101,14 @@ export function ExplainerView({
     );
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || `Reset failed (${res.status})`);
-    if (data.explainer) setExplainer(data.explainer as Explainer);
+    if (data.explainer) acceptSave(data.explainer);
   }
 
   async function regeneratePanel(sectionId: string, hint: string) {
     const res = await fetch(`/api/explainers/${explainer.id}/panels/${sectionId}/reset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hint }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || `Regeneration failed (${res.status})`);
-    if (data.explainer) setExplainer(data.explainer as Explainer);
+    if (data.explainer) acceptSave(data.explainer);
   }
 
   /**
@@ -127,7 +133,7 @@ export function ExplainerView({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `Reorder failed (${res.status})`);
-      if (data.explainer) setExplainer(data.explainer as Explainer);
+      if (data.explainer) acceptSave(data.explainer);
     } catch (e) {
       setExplainer({ ...explainer, panels: previous });
       window.alert((e as Error).message);
@@ -144,7 +150,7 @@ export function ExplainerView({
     );
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || `Delete failed (${res.status})`);
-    if (data.explainer) setExplainer(data.explainer as Explainer);
+    if (data.explainer) acceptSave(data.explainer);
   }
 
   /** Move a panel by one step in the given direction — keyboard parallel
@@ -174,7 +180,7 @@ export function ExplainerView({
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `Insert failed (${res.status})`);
-      if (data.explainer) setExplainer(data.explainer as Explainer);
+      if (data.explainer) acceptSave(data.explainer);
       if (typeof data.sectionId === "string") {
         // A blank panel has no structured content for suggestions yet, so its
         // useful destination is the exact canvas. Make addition a single
@@ -286,6 +292,7 @@ export function ExplainerView({
                 onChange={(next, preview) => {
                   setDefaults(preview);
                   setExplainer(prev => ({ ...prev, template: next }));
+                  notifyLibrarySaved();
                 }}
               />
               {managed.length > 0 && (

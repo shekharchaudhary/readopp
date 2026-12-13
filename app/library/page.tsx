@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Footer } from "@/components/marketing/Footer";
 import { LibraryGallery, type LibraryItem } from "@/components/LibraryGallery";
+import { LibraryRefresh } from "@/components/LibraryRefresh";
 import { Nav } from "@/components/marketing/Nav";
-import { listRecentExplainers } from "@/lib/store";
+import { getBrandKit, listRecentExplainers } from "@/lib/store";
 import { getCurrentSignedInUserId } from "@/lib/supabase/server";
+import { renderLibraryCover } from "@/lib/templates/libraryCover";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,30 +20,23 @@ export default async function LibraryPage() {
   const userId = await getCurrentSignedInUserId();
   if (!userId) redirect("/");
 
-  const explainers = await listRecentExplainers(userId, 48);
-  const items: LibraryItem[] = explainers.map((explainer) => {
-    const preview = [explainer.panels[1], explainer.panels[0]].find(
-      (panel) => panel?.format === "svg",
-    );
-
-    return {
-      id: explainer.id,
-      title: explainer.title,
-      summary: explainer.summary,
-      url: explainer.url,
-      panelCount: explainer.panels.length,
-      createdLabel: formatCreatedAt(explainer.createdAt),
-      preview: preview
-        ? {
-            heading: preview.heading,
-            content: preview.content,
-          }
-        : null,
-    };
-  });
+  const [explainers, brand] = await Promise.all([
+    listRecentExplainers(userId, 48),
+    getBrandKit(userId).catch(() => null),
+  ]);
+  const items: LibraryItem[] = await Promise.all(explainers.map(async (story) => ({
+    id: story.id,
+    title: story.title,
+    summary: story.summary,
+    url: story.url,
+    panelCount: story.panels.length,
+    createdLabel: formatCreatedAt(story.createdAt),
+    preview: await renderLibraryCover(story, brand),
+  })));
 
   return (
     <div className="force-light min-h-screen bg-[#f8f6f0] text-[#484848]">
+      <LibraryRefresh />
       <Nav />
       <main>
         <section className="library-hero border-b border-[#dedbd3]">
