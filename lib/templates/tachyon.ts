@@ -21,7 +21,7 @@ export const tachyonTemplate: TemplateDef = {
   tagline: "Clean reader chrome with a single accent — the Readopp default.",
   audience: "General readers, founders, anyone shipping their first carousel.",
   preview: {
-    background: "#F6F2EA",
+    background: "#FAFAF7",
     foreground: "#1A1A1A",
     accent: "#1F97DC",
     sampleHeading: "The Three Bugs Behind Claude Code's Decline",

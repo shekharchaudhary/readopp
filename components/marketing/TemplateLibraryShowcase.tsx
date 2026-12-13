@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DiagramSpecimen } from "../DiagramSpecimen";
 import { useEffect, useRef, useState } from "react";
 
 const AUTO_MS = 5000;
@@ -17,6 +18,9 @@ const AUTO_MS = 5000;
  */
 
 type TemplateId =
+  | "color-roadmap"
+  | "process-flow"
+  | "focus-callout"
   | "editorial-broadsheet"
   | "magazine-cover"
   | "new-yorker-frame"
@@ -90,6 +94,16 @@ interface Chapter {
 }
 
 const CHAPTERS: Chapter[] = [
+  {
+    name: "Diagrams",
+    tone: "lavender",
+    caption: "Colorful maps for teaching a process, explaining a system, or highlighting an idea.",
+    templates: [
+      { id: "color-roadmap", name: "Color Roadmap", tagline: "Pastel stages and numbered cards." },
+      { id: "process-flow", name: "Process Flow", tagline: "Follow the source, step by step." },
+      { id: "focus-callout", name: "Focus Callout", tagline: "One focus, with the whole picture in view." },
+    ],
+  },
   {
     name: "Modern",
     tone: "sky",
@@ -467,6 +481,10 @@ function FormatCard({
 
 function FormatPreview({ templateId }: { templateId: TemplateId }) {
   switch (templateId) {
+    case "color-roadmap":
+    case "process-flow":
+    case "focus-callout":
+      return <div className="grid h-full place-items-center bg-white"><DiagramSpecimen id={templateId} /></div>;
     case "editorial-broadsheet":
       return <EditorialBroadsheetPreview />;
     case "magazine-cover":

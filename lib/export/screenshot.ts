@@ -49,6 +49,8 @@ export async function renderHtmlToPng(input: {
   format: ExportFormat;
   cacheKeyParts: string[];
   browser?: Browser;
+  deviceScaleFactor?: number;
+  omitBackground?: boolean;
 }): Promise<RenderedPng> {
   const dims = EXPORT_DIMENSIONS[input.format];
   const filename = `${input.format}-${hashKey(input.cacheKeyParts)}.png`;
@@ -56,7 +58,7 @@ export async function renderHtmlToPng(input: {
   const browser = input.browser ?? (await getBrowser());
   const ctx = await browser.newContext({
     viewport: { width: dims.w, height: dims.h },
-    deviceScaleFactor: 2,
+    deviceScaleFactor: input.deviceScaleFactor ?? 2,
   });
   const page = await ctx.newPage();
   try {
@@ -65,6 +67,7 @@ export async function renderHtmlToPng(input: {
     const buffer = Buffer.from(
       await page.screenshot({
         type: "png",
+        omitBackground: input.omitBackground,
         clip: { x: 0, y: 0, width: dims.w, height: dims.h },
       })
     );
@@ -91,6 +94,7 @@ export async function htmlToPng(input: {
   format: ExportFormat;
   cacheKeyParts: string[];
   browser?: Browser;
+  omitBackground?: boolean;
 }): Promise<ScreenshotResult> {
   const rendered = await renderHtmlToPng(input);
   const stored = await saveExportArtifact({

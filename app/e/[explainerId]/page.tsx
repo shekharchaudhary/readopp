@@ -1,10 +1,11 @@
+import { getTemplate } from "@/lib/templates/registry";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExplainerView } from "@/components/ExplainerView";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { sourceLabel } from "@/lib/shared/source";
-import { getExplainer, getExplainerOwner } from "@/lib/store";
+import { getBrandKit, getExplainer, getExplainerOwner } from "@/lib/store";
 import { getCurrentUserId } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -51,8 +52,10 @@ export async function generateMetadata({
 
 export default async function ExplainerPermalink({
   params,
+  searchParams,
 }: {
   params: { explainerId: string };
+  searchParams?: { created?: string };
 }) {
   const explainer = await getExplainer(params.explainerId);
   if (!explainer) notFound();
@@ -66,6 +69,7 @@ export default async function ExplainerPermalink({
     getExplainerOwner(params.explainerId),
   ]);
   const canEdit = Boolean(viewerId && ownerId && viewerId === ownerId);
+  const brand = canEdit && ownerId ? await getBrandKit(ownerId).catch(() => null) : null;
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 px-6 py-10">
@@ -74,11 +78,17 @@ export default async function ExplainerPermalink({
           href="/"
           className="inline-block text-sm text-ink-muted hover:text-ink"
         >
-          ← New explainer
+          ← New story
         </Link>
         <ThemeToggle />
       </div>
-      <ExplainerView explainer={explainer} canExport={canEdit} />
+      <ExplainerView
+        explainer={explainer}
+        templatePreview={getTemplate(explainer.template).preview}
+        brandColor={brand?.color}
+        canExport={canEdit}
+        justCreated={searchParams?.created === "1"}
+      />
     </main>
   );
 }

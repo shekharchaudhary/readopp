@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { TemplateIdSchema } from "@/lib/shared/schemas";
-import { deleteExplainer, setExplainerTemplate } from "@/lib/store";
+import { deleteExplainer, updateExplainerDesign } from "@/lib/store";
+import { StoryColorsSchema } from "@/lib/shared/storyColors";
 import { templateExists } from "@/lib/templates/registry";
 import { canUseTemplate, currentEntitlement, proRequired } from "@/lib/entitlements";
 import { trackProductEvent } from "@/lib/analytics";
@@ -22,13 +23,10 @@ export async function DELETE(
 
 const PatchSchema = z.object({
   template: TemplateIdSchema.optional(),
-});
+  colors: StoryColorsSchema.nullable().optional(),
+}).strict().refine(value => value.template || value.colors !== undefined, "Choose a template or colors.");
 
-/**
- * Patch explainer-level metadata. Currently scoped to the template
- * picker — other surfaces (rename, audience swap) should go here too as
- * they ship rather than each owning their own one-off endpoint.
- */
+/** Apply a design change. Omitting colors preserves them, null resets them. */
 export async function PATCH(
   req: Request,
   { params }: { params: { id: string } }
@@ -48,6 +46,7 @@ export async function PATCH(
   }
 
   const { template } = parsed.data;
+  let plan;
   if (template !== undefined) {
     if (!templateExists(template)) {
       return NextResponse.json(
@@ -55,15 +54,20 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    const entitlement = await currentEntitlement();
-    if (!canUseTemplate(entitlement.plan, template)) return NextResponse.json(proRequired("This premium template"), { status: 402 });
-    const updated = await setExplainerTemplate(params.id, template);
+    plan = (await currentEntitlement()).plan;
+    if (!canUseTemplate(plan, template)) return NextResponse.json(proRequired("This premium template"), { status: 402 });
+  }
+  try {
+    const updated = await updateExplainerDesign(params.id, parsed.data);
     if (!updated) {
+      if (parsed.data.colors !== undefined) {
+        return NextResponse.json({ error: "The story changed or is no longer editable. Refresh and try again." }, { status: 409 });
+      }
       return NextResponse.json({ error: "not_found" }, { status: 404 });
     }
-    void trackProductEvent({ name: "template_selected", properties: { template, plan: entitlement.plan } });
+    if (template && plan) void trackProductEvent({ name: "template_selected", properties: { template, plan } });
     return NextResponse.json({ explainer: updated });
+  } catch {
+    return NextResponse.json({ error: "Could not save your design. Please try again." }, { status: 500 });
   }
-
-  return NextResponse.json({ ok: true });
 }

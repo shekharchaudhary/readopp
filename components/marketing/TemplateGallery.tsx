@@ -14,7 +14,7 @@ export function TemplateGallery() {
           <Reveal><SectionLabel title="Visual identity library" tone="sky" /></Reveal>
           <div>
             <Reveal delayMs={60}>
-              <h2 className="font-display text-4xl font-medium leading-[1.02] tracking-[-.035em] text-ink sm:text-5xl">One idea. Twenty ways to make it <Squiggle>unmistakable</Squiggle>.</h2>
+              <h2 className="font-display text-4xl font-medium leading-[1.02] tracking-[-.035em] text-ink sm:text-5xl">One idea. More ways to make it <Squiggle>unmistakable</Squiggle>.</h2>
             </Reveal>
             <Reveal delayMs={120}>
               <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">Not skins. Publishing systems. Each identity reshapes type, rhythm, framing, metadata, and attribution around a medium people already recognize.</p>
