@@ -74,8 +74,10 @@ Phases 0–5 complete. URL in → live agent pipeline → multi-panel SVG/HTML e
 ### Model overrides (optional)
 
 ```
-ANTHROPIC_MODEL_STRONG=claude-sonnet-4-5        # default
-ANTHROPIC_MODEL_FAST=claude-haiku-4-5-20251001  # default
+ANTHROPIC_MODEL_STRONG=claude-sonnet-5-5
+ANTHROPIC_MODEL_VISION=claude-sonnet-5-5
+ANTHROPIC_MODEL_FAST=claude-haiku-4-5-20251001
+ANTHROPIC_MODEL_DRAW=claude-opus-4-7
 ```
 
 ### What works today

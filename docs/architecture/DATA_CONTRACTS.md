@@ -26,7 +26,8 @@ export interface Job {
 export interface JobError {
   reason:
     | 'invalid_url' | 'fetch_failed' | 'paywalled' | 'login_required'
-    | 'empty_content' | 'comprehension_failed' | 'render_failed' | 'timeout' | 'unknown';
+    | 'empty_content' | 'model_unavailable' | 'pdf_read_failed'
+    | 'comprehension_failed' | 'render_failed' | 'timeout' | 'unknown';
   message: string;             // human-friendly, shown to user
 }
 

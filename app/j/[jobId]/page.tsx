@@ -206,7 +206,7 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
         </div>
       )}
 
-      {!completed && !awaitingApproval && <WorkingScene scene={scene} />}
+      {!completed && !awaitingApproval && !failed && <WorkingScene scene={scene} />}
 
       {awaitingApproval && (scene.editorialBrief ?? job?.editorialBrief) && (
         <EditorialBriefReview
@@ -223,7 +223,7 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
       )}
 
       <PanelStream
-        slots={slotsWithEdits}
+        slots={failed ? slotsWithEdits.filter((slot) => slot.panel) : slotsWithEdits}
         allPanels={slotsWithEdits.flatMap((slot) =>
           slot.panel ? [slot.panel] : []
         )}
@@ -309,10 +309,13 @@ function FailureBlock({
 }) {
   const copy = failureCopy(reason);
   return (
-    <section className="rounded-lg border border-paper-line bg-paper-soft px-4 py-4 text-sm text-ink-soft">
+    <section role="alert" className="rounded-lg border border-paper-line bg-paper-soft px-4 py-4 text-sm text-ink-soft">
       <p className="font-medium text-ink">{copy.title}</p>
-      <p className="mt-1">{message}</p>
+      {reason !== "model_unavailable" && <p className="mt-1">{message}</p>}
       <p className="mt-3 text-xs text-ink-muted">{copy.hint}</p>
+      <Link href="/#try" className="mt-4 inline-block rounded-lg bg-ink px-4 py-2 font-medium text-paper">
+        Start a new story
+      </Link>
     </section>
   );
 }

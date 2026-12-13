@@ -20,23 +20,39 @@ export function cachedSystem(text: string): TextBlockParam[] {
   ];
 }
 
+const SONNET = "claude-sonnet-5-5";
+
+// Older installations may still pin either name of retired Sonnet 4.5.
+function modelForTier(override: string | undefined, fallback: string) {
+  const model = override?.trim() || fallback;
+  return model === "claude-sonnet-4-5" || model === "claude-sonnet-4-5-20250929"
+    ? SONNET
+    : model;
+}
+
 // Strong tier: comprehension / planning / render quality.
 // Fast tier: mechanical cleanups / classification.
 // Draw tier: freeform SVG/HTML panel drawing — the one stage where raw
 // drawing ability visibly moves output quality, so it gets the top model.
 // Override any tier via env if you want to swap models without code changes.
-export const MODEL_STRONG =
-  process.env.ANTHROPIC_MODEL_STRONG || "claude-sonnet-4-5";
-export const MODEL_FAST =
-  process.env.ANTHROPIC_MODEL_FAST || "claude-haiku-4-5-20251001";
-export const MODEL_DRAW =
-  process.env.ANTHROPIC_MODEL_DRAW || "claude-opus-4-7";
-// Vision tier: scores a rendered panel PNG against the design rubric and
-// hands back actionable feedback for the next render attempt. Sonnet is
-// plenty for structured critique — Opus vision is 5× the price for a
-// marginal lift on this task.
-export const MODEL_VISION =
-  process.env.ANTHROPIC_MODEL_VISION || "claude-sonnet-4-5";
+export const MODEL_STRONG = modelForTier(process.env.ANTHROPIC_MODEL_STRONG, SONNET);
+export const MODEL_FAST = modelForTier(
+  process.env.ANTHROPIC_MODEL_FAST,
+  "claude-haiku-4-5-20251001"
+);
+export const MODEL_DRAW = modelForTier(process.env.ANTHROPIC_MODEL_DRAW, "claude-opus-4-7");
+export const MODEL_VISION = modelForTier(process.env.ANTHROPIC_MODEL_VISION, SONNET);
+
+function requestForModel(params: MessageCreateParamsNonStreaming) {
+  if (params.model !== SONNET) return params;
+  // Sonnet 5.5 rejects sampling controls. Keep the existing output budgets
+  // available for JSON by disabling up-front thinking on these single calls.
+  const request = { ...params, thinking: { type: "between_tools" } };
+  delete request.temperature;
+  delete request.top_p;
+  delete request.top_k;
+  return request;
+}
 
 let _client: Anthropic | null = null;
 
@@ -54,6 +70,13 @@ export function anthropic(): Anthropic {
 
 export function isApiKeyConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+/** Only safe details may reach job events, retry prompts and the browser. */
+export class ModelServiceError extends Error {
+  constructor(readonly status?: number) {
+    super("Readopp couldn’t reach the AI model needed for this step.");
+  }
 }
 
 // ---------- Retry-aware request helper ----------
@@ -123,11 +146,12 @@ export async function callMessages(
   ctx: CallContext
 ) {
   const client = anthropic();
+  const request = requestForModel(params);
   let lastErr: unknown = null;
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     try {
-      const res = await client.messages.create(params);
+      const res = await client.messages.create(request);
       // Record usage. Fire-and-forget — usage is a side log and a transient
       // DB hiccup shouldn't break the model call. Errors are logged below.
       if (ctx.jobId && res.usage) {
@@ -151,8 +175,16 @@ export async function callMessages(
       return res;
     } catch (err) {
       lastErr = err;
-      if (!isRetryable(err) || attempt === MAX_ATTEMPTS - 1) throw err;
       const e = err as RetryableError;
+      if (!isRetryable(err) || attempt === MAX_ATTEMPTS - 1) {
+        console.error("[readopp] Model request failed", {
+          stage: ctx.label,
+          model: request.model,
+          status: e.status,
+          requestId: err instanceof Anthropic.APIError ? err.request_id : undefined,
+        });
+        throw new ModelServiceError(e.status);
+      }
       const wait = backoffMs(attempt, e.headers?.["retry-after"]);
       // eslint-disable-next-line no-console
       console.warn(

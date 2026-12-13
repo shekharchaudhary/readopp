@@ -14,6 +14,7 @@
     "templates:colors": "node --import tsx scripts/template-colors-check.ts",
     "templates:storyboards": "tsx scripts/render-identity-storyboards.ts",
     "creation:check": "tsx scripts/creation-structure-check.ts",
+    "creation:pdf-check": "node --import tsx --test scripts/pdf-ingest-check.ts",
     "creation:resume-check": "tsx scripts/runner-resume-check.ts",
     "creation:privacy-check": "node scripts/job-privacy-flow.mjs",
     "e2e:editorial-brief": "node scripts/editorial-brief-flow.mjs",

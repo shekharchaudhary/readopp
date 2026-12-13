@@ -1,4 +1,4 @@
-import type { JobErrorReason } from "./shared/schemas";
+import type { JobError, JobErrorReason } from "./shared/schemas";
 
 export interface FailureCopy {
   title: string;
@@ -24,7 +24,15 @@ const COPY: Record<JobErrorReason, FailureCopy> = {
   },
   empty_content: {
     title: "There wasn’t enough text to explain.",
-    hint: "The page may be mostly media, navigation, or a stub. Try a longer article.",
+    hint: "Try a source with more readable text.",
+  },
+  model_unavailable: {
+    title: "The AI service was unavailable.",
+    hint: "You can use the same source. If the problem persists, try again later.",
+  },
+  pdf_read_failed: {
+    title: "We couldn’t read this PDF.",
+    hint: "Try a shorter, unlocked PDF or upload the text as a Word or text file.",
   },
   comprehension_failed: {
     title: "The pipeline couldn’t understand the article.",
@@ -40,10 +48,25 @@ const COPY: Record<JobErrorReason, FailureCopy> = {
   },
   unknown: {
     title: "Something went wrong.",
-    hint: "Try again. If it keeps failing, the API key or the chosen model may be the issue.",
+    hint: "Try again in a few minutes.",
   },
 };
 
 export function failureCopy(reason: JobErrorReason | string): FailureCopy {
   return COPY[reason as JobErrorReason] ?? COPY.unknown;
+}
+
+// Failed jobs replay their original events, including errors saved before
+// provider failures were distinguished from empty PDFs.
+export function displayJobError(error: JobError): JobError {
+  if (
+    error.reason === "empty_content" &&
+    /^Could not extract text from PDF: 404\b/i.test(error.message)
+  ) {
+    return {
+      reason: "model_unavailable",
+      message: "The AI model that Readopp used for this upload was unavailable.",
+    };
+  }
+  return error;
 }

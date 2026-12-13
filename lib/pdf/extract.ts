@@ -1,5 +1,5 @@
 import type { MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
-import { callMessages, MODEL_STRONG } from "../anthropic";
+import { callMessages, MODEL_STRONG, ModelServiceError } from "../anthropic";
 import { IngestError } from "../ingest";
 import {
   CleanArticleSchema,
@@ -13,6 +13,23 @@ import {
 // of the SDK we're on (0.32) doesn't include this in its TypeScript types, so
 // we cast the content array. Bumping the SDK is a separate change.
 type ContentBlock = MessageCreateParamsNonStreaming["messages"][number]["content"];
+
+function pdfReadError(error?: unknown): IngestError | ModelServiceError {
+  // A provider outage or model configuration failure says nothing about the PDF.
+  if (
+    error instanceof ModelServiceError &&
+    error.status !== 400 &&
+    error.status !== 413
+  ) {
+    return error;
+  }
+  return new IngestError({
+    reason: "pdf_read_failed",
+    message: error instanceof ModelServiceError && error.status === 413
+      ? "This PDF was too large to process."
+      : "Readopp couldn’t extract a usable document from this PDF.",
+  });
+}
 
 /**
  * Extract a CleanArticle from a PDF buffer by passing the PDF directly to
@@ -119,38 +136,34 @@ Respond with ONLY JSON of this shape (no fences, no commentary):
 
     parsed = JSON.parse(cleaned);
   } catch (e) {
-    const msg = (e as Error).message || String(e);
-    if (/api key|401|403/i.test(msg)) {
-      throw new IngestError({
-        reason: "unknown",
-        message: "Anthropic API rejected the request — check ANTHROPIC_API_KEY.",
-      });
-    }
-    throw new IngestError({
-      reason: "empty_content",
-      message: `Could not extract text from PDF: ${msg.slice(0, 200)}`,
-    });
+    throw pdfReadError(e);
   }
 
   // Force the synthetic URL and empty arrays regardless of what the model returned.
-  const obj = (parsed ?? {}) as Record<string, unknown>;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw pdfReadError();
+  }
+  const obj = parsed as Record<string, unknown>;
   obj.url = fakeUrl;
   obj.codeBlocks = Array.isArray(obj.codeBlocks) ? obj.codeBlocks : [];
   obj.imageUrls = Array.isArray(obj.imageUrls) ? obj.imageUrls : [];
-  if (typeof obj.text !== "string" || !obj.text.trim()) {
+  if (typeof obj.text !== "string") throw pdfReadError();
+  if (!obj.text.trim()) {
     throw new IngestError({
       reason: "empty_content",
       message: "PDF extraction returned no readable text.",
     });
   }
   if (typeof obj.wordCount !== "number" || !Number.isFinite(obj.wordCount)) {
-    obj.wordCount = (obj.text as string).trim().split(/\s+/).length;
+    obj.wordCount = obj.text.trim().split(/\s+/).length;
   }
   if (typeof obj.title !== "string" || !obj.title.trim()) {
     obj.title = filename.replace(/\.pdf$/i, "");
   }
 
-  return CleanArticleSchema.parse(obj);
+  const article = CleanArticleSchema.safeParse(obj);
+  if (!article.success) throw pdfReadError(article.error);
+  return article.data;
 }
 
 /**
@@ -254,17 +267,7 @@ Respond with ONLY the JSON object — no code fences, no commentary.
 
     parsed = JSON.parse(cleaned);
   } catch (e) {
-    const msg = (e as Error).message || String(e);
-    if (/api key|401|403/i.test(msg)) {
-      throw new IngestError({
-        reason: "unknown",
-        message: "Anthropic API rejected the request — check ANTHROPIC_API_KEY.",
-      });
-    }
-    throw new IngestError({
-      reason: "empty_content",
-      message: `Could not parse resume from PDF: ${msg.slice(0, 200)}`,
-    });
+    throw pdfReadError(e);
   }
 
   const obj = (parsed ?? {}) as Record<string, unknown>;
