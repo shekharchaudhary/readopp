@@ -1,3 +1,4 @@
+import { setPanelColors, StoryColorsSchema } from "@/lib/shared/storyColors";
 import { NextResponse } from "next/server";
 import { isExportFormat } from "@/lib/export/dimensions";
 import { TemplateIdSchema } from "@/lib/shared/schemas";
@@ -35,9 +36,19 @@ export async function GET(
     return NextResponse.json({ error: "Invalid format." }, { status: 400 });
   }
 
-  const explainer = await getExplainer(params.id);
+  let explainer = await getExplainer(params.id);
   if (!explainer) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
+  const draft = url.searchParams.get("colors");
+  if (draft !== null) {
+    try {
+      if (draft.length > 512) throw new Error();
+      const colors = StoryColorsSchema.parse(JSON.parse(draft));
+      explainer = { ...explainer, panels: setPanelColors(explainer.panels, colors) };
+    } catch {
+      return NextResponse.json({ error: "Invalid preview colors." }, { status: 400 });
+    }
   }
   const panelIndex = explainer.panels.findIndex(
     (p) => p.sectionId === params.sectionId

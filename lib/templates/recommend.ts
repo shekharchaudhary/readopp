@@ -22,6 +22,9 @@ interface ScoreNote {
 }
 
 const IDENTITY_OUTCOMES: Partial<Record<TemplateId, string>> = {
+  "color-roadmap": "Organizes the source into approachable, color-coded stages.",
+  "process-flow": "Makes source-backed steps and connections easy to follow.",
+  "focus-callout": "Highlights a key component without losing the surrounding context.",
   "adaptive-editorial":
     "Varies the composition panel by panel while keeping one calm, coherent carousel.",
   "editorial-report":
@@ -163,6 +166,12 @@ export function recommendTemplates(
   }
   if (explainer.audienceLevel === "technical" || hasAny(["flowchart", "structural", "annotated_hero"])) {
     add(["modern-technical", "engineering-spec", "terminal-brutalist", "notebook-cell", "bento-grid", "tachyon"], 9, panelSignal(["flowchart", "structural", "annotated_hero"], "needs a precise diagram language for its technical audience"));
+  }
+  if (hasAny(["flowchart", "structural", "framework", "timeline"])) {
+    add(["color-roadmap", "process-flow"], 9, panelSignal(["flowchart", "structural", "framework", "timeline"], "benefits from color-coded stages and connected steps"));
+  }
+  if (hasAny(["annotated_hero"])) {
+    add(["focus-callout"], 10, panelSignal(["annotated_hero"], "needs a focal point within a wider visual map"));
   }
   if (hasAny(["metaphor", "framework", "before_after"])) {
     add(["swiss-poster", "sticky-notes", "highlighter-reader"], 4, panelSignal(["metaphor", "framework", "before_after"], "needs a simple visual sequence people can remember"));

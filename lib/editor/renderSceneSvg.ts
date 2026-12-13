@@ -32,7 +32,7 @@ export function renderEditableSceneSvg(scene: unknown): string {
 
 export function renderEditableSceneHtml(scene: unknown): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>
-  *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#fff}svg{display:block;width:100%;height:100%}
+  *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent}svg{display:block;width:100%;height:100%}
   </style></head><body>${renderEditableSceneSvg(scene)}</body></html>`;
 }
 

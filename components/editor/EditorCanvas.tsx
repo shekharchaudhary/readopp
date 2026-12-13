@@ -59,6 +59,17 @@ type ExcalidrawAPI = {
 
 const READOPP_ITEM_PREFIX = "readopp-";
 
+function canvasExportState(api: ExcalidrawAPI, exportPadding: number) {
+  const state = api.getAppState() as { viewBackgroundColor?: string };
+  const transparent = state.viewBackgroundColor === "transparent";
+  return {
+    ...state,
+    exportBackground: !transparent,
+    viewBackgroundColor: state.viewBackgroundColor || "#FAF9F5",
+    exportPadding,
+  };
+}
+
 interface Props {
   explainerId: string;
   sectionId: string;
@@ -609,14 +620,10 @@ export function EditorCanvas({
     const api = apiRef.current;
     try {
       const mod = await import("@excalidraw/excalidraw");
+      const state = canvasExportState(api, 32);
       const svgEl = await mod.exportToSvg({
         elements: api.getSceneElements() as never,
-        appState: {
-          ...(api.getAppState() as object),
-          exportBackground: true,
-          viewBackgroundColor: "#FAF9F5",
-          exportPadding: 32,
-        } as never,
+        appState: state as never,
         files: api.getFiles() as never,
         // The committed SVG is an in-app visual override, not a standalone
         // font archive. Keeping font-family references avoids Excalidraw's
@@ -625,11 +632,12 @@ export function EditorCanvas({
         // vector/text geometry. PNG export still renders from the live scene.
         skipInliningFonts: true,
       });
+      if (commitAsCanvasOverride) svgEl.setAttribute("data-readopp-paper", state.viewBackgroundColor);
       return new XMLSerializer().serializeToString(svgEl);
     } catch {
       return null;
     }
-  }, []);
+  }, [commitAsCanvasOverride]);
 
   /**
    * Commit the rendered canvas to the panel shown everywhere else. Inline
@@ -988,12 +996,7 @@ export function EditorCanvas({
       const exportMod = await import("@excalidraw/excalidraw");
       const blob = await exportMod.exportToBlob({
         elements: apiRef.current.getSceneElements() as never,
-        appState: {
-          ...(apiRef.current.getAppState() as object),
-          exportBackground: true,
-          viewBackgroundColor: "#FAF9F5",
-          exportPadding: 48,
-        } as never,
+        appState: canvasExportState(apiRef.current, 48) as never,
         files: apiRef.current.getFiles() as never,
         mimeType: "image/png",
         // Scale up so the exported image lands close to 1080×1080 even when

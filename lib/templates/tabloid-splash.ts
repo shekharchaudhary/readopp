@@ -330,8 +330,8 @@ export const tabloidSplashTemplate: TemplateDef = {
   tagline: "UK tabloid front-page energy — screaming headlines and color blocks.",
   audience: "B2B humourists, marketing parodists, hot-take operators.",
   preview: {
-    background: SCARLET,
-    foreground: PAPER,
+    background: PAPER,
+    foreground: INK,
     accent: SUN,
     sampleHeading: "SHOCK! AGENT FORGETS CONTEXT.",
     fontFamily: FONT_DISPLAY,

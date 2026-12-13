@@ -1,3 +1,4 @@
+import { DiagramGallery } from "@/components/DiagramGallery";
 import Link from "next/link";
 import { Nav } from "@/components/marketing/Nav";
 import { Footer } from "@/components/marketing/Footer";
@@ -241,5 +242,5 @@ const SAMPLES: Array<{
 ];
 
 export default function SamplesPage() {
-  return <><Nav /><main className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16"><header className="mb-10"><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-ink-muted">Visual inspiration</p><h1 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">Find a fresh way to tell your story.</h1><p className="mt-4 max-w-2xl text-sm leading-7 text-ink-soft">Explore example layouts, from visual metaphors to annotated diagrams. Filter the gallery to see how each approach brings an idea into focus.</p></header><PretextMotionPreview /><SampleGallery samples={SAMPLES} /><div className="mt-12 flex flex-col gap-4 rounded-2xl border border-paper-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-ink-soft">Have a source in mind? Start shaping your own story.</p><Link href="/#try" className="site-action shrink-0 rounded-xl bg-ink px-4 py-3 text-xs font-medium text-paper">Create a story →</Link></div></main><Footer /></>;
+  return <><Nav /><main className="mx-auto max-w-4xl px-5 py-12 sm:px-8 sm:py-16"><header className="mb-10"><p className="text-[10px] font-semibold uppercase tracking-[.15em] text-ink-muted">Visual inspiration</p><h1 className="mt-3 text-3xl font-medium tracking-tight text-ink sm:text-4xl">Find a fresh way to tell your story.</h1><p className="mt-4 max-w-2xl text-sm leading-7 text-ink-soft">Explore example layouts, from visual metaphors to annotated diagrams. Filter the gallery to see how each approach brings an idea into focus.</p></header><DiagramGallery /><PretextMotionPreview /><SampleGallery samples={SAMPLES} /><div className="mt-12 flex flex-col gap-4 rounded-2xl border border-paper-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between"><p className="text-sm text-ink-soft">Have a source in mind? Start shaping your own story.</p><Link href="/#try" className="site-action shrink-0 rounded-xl bg-ink px-4 py-3 text-xs font-medium text-paper">Create a story →</Link></div></main><Footer /></>;
 }

@@ -1704,3 +1704,10 @@ html { scroll-behavior:smooth; scroll-padding-top:88px; }
   .process-step__number, .process-step__title, .process-step__body,
   .workflow-reveal-word { transition: none; }
 }
+
+/* Only the preview surface uses checks. Exported artwork retains its alpha. */
+.color-preview-grid {
+  background-color: white;
+  background-image: conic-gradient(#eaecef 25%, white 0 50%, #eaecef 0 75%, white 0);
+  background-size: 12px 12px;
+}

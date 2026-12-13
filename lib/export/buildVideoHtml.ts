@@ -1,3 +1,4 @@
+import { templateColors } from "../templates/templateColors";
 import QRCode from "qrcode";
 import type { BrandKit, Explainer, PublishingGoal } from "../shared/schemas";
 import { sourceLabel } from "../shared/source";
@@ -125,9 +126,8 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
 
   // Theme the intro/outro chrome from the template's identity so the video
   // reads as one piece, even though those scenes are video-specific.
-  const BG = template.preview.background;
-  const INK = template.preview.foreground;
-  const ACCENT = template.preview.accent;
+  // Video crossfades need an opaque surface behind clear artwork.
+  const { paper: BG, foreground: INK, accent: ACCENT, accentText } = templateColors(template, explainer, brand);
   const FONT = template.preview.fontFamily;
   const INK_SOFT = `color-mix(in srgb, ${INK} 80%, ${BG})`;
   const INK_MUTED = `color-mix(in srgb, ${INK} 58%, ${BG})`;
@@ -217,7 +217,7 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
   /* -------- Intro scene -------- */
   .scene-intro { justify-content: center; }
   .intro-eyebrow {
-    font-size: ${L.metaSize}px; color: ${ACCENT}; font-weight: 600;
+    font-size: ${L.metaSize}px; color: ${accentText}; font-weight: 600;
     letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 18px;
     opacity: 0; animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 100ms forwards;
     animation-play-state: paused;
@@ -275,7 +275,7 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
   .scene-outro { justify-content: center; align-items: center; text-align: center; background: ${BG}; }
   .outro-block { display: flex; flex-direction: column; align-items: center; gap: 28px; }
   .outro-eyebrow {
-    font-size: ${L.metaSize}px; color: ${ACCENT}; font-weight: 600;
+    font-size: ${L.metaSize}px; color: ${accentText}; font-weight: 600;
     letter-spacing: 0.14em; text-transform: uppercase;
     opacity: 0; animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) 100ms forwards;
     animation-play-state: paused;

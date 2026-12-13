@@ -19,6 +19,7 @@ import {
 import type { StreamEvent, StreamEventInput } from "./events";
 import { getAdminSupabase, getServerSupabase } from "./supabase/server";
 import { sanitizePanelContent } from "./render/contentSafety";
+import { setPanelColors, type StoryColors } from "./shared/storyColors";
 
 /**
  * Jobs + SSE event log live in Postgres so they survive serverless
@@ -479,7 +480,7 @@ export async function updatePanel(
     caption: patch.caption !== undefined ? patch.caption : panel.caption,
     content: patch.content !== undefined ? patch.content : panel.content,
     themeColor:
-      patch.themeColor !== undefined ? patch.themeColor : panel.themeColor,
+      patch.themeColor !== undefined ? patch.themeColor ?? undefined : panel.themeColor,
     layoutVariant:
       patch.layoutVariant !== undefined
         ? patch.layoutVariant
@@ -598,7 +599,7 @@ export async function insertBlankPanel(
   if (!existingRow) return undefined;
   const existing = rowToExplainer(existingRow as ExplainerRow);
 
-  const newPanel = buildBlankPanel();
+  const newPanel = { ...buildBlankPanel(), storyColors: existing.panels[0]?.storyColors };
   const nextPanels = existing.panels.slice();
   const insertAt = afterSectionId
     ? nextPanels.findIndex((p) => p.sectionId === afterSectionId)
@@ -637,23 +638,26 @@ function buildBlankPanel() {
   };
 }
 
-/**
- * Persist a template choice on an explainer. RLS enforces ownership.
- * Returns the updated row, or undefined if not found / not owned.
- */
-export async function setExplainerTemplate(
+/** Protect the panel document against a concurrent edit during a color update. */
+export async function updateExplainerDesign(
   explainerId: string,
-  template: Explainer["template"]
-): Promise<Explainer | undefined> {
+  patch: { template?: Explainer["template"]; colors?: StoryColors | null }
+) {
   const supabase = getServerSupabase();
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ template: template ?? null })
-    .eq("id", explainerId)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) return undefined;
-  return rowToExplainer(updatedRow as ExplainerRow);
+  const changes: { template?: Explainer["template"]; panels?: Explainer["panels"] } = {};
+  if (patch.template) changes.template = patch.template;
+  let version: string | undefined;
+  if (patch.colors !== undefined) {
+    const current = await getExplainer(explainerId);
+    if (!current) return undefined;
+    version = current.updatedAt;
+    changes.panels = setPanelColors(current.panels, patch.colors);
+  }
+  let query = supabase.from("explainers").update(changes).eq("id", explainerId);
+  if (version) query = query.eq("updated_at", version);
+  const { data, error } = await query.select("*").maybeSingle();
+  if (error) throw new Error("Unable to save the story design.");
+  return data ? rowToExplainer(data as ExplainerRow) : undefined;
 }
 
 /**

@@ -9,6 +9,8 @@ interface Props {
   /** Bump to re-fetch after a template change or panel edit. */
   cacheKey: string;
   templateId: TemplateId;
+  draftColors?: string;
+  transparent?: boolean;
 }
 
 /**
@@ -26,6 +28,8 @@ export function TemplatedPanelPreview({
   sectionId,
   cacheKey,
   templateId,
+  draftColors,
+  transparent,
 }: Props) {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,12 +43,14 @@ export function TemplatedPanelPreview({
     let cancelled = false;
     const controller = new AbortController();
     setError(null);
-    setHtml(null);
-    setIframeLoaded(false);
-    (async () => {
+    if (!draftColors) {
+      setHtml(null);
+      setIframeLoaded(false);
+    }
+    const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/explainers/${explainerId}/panels/${sectionId}/template-html?format=square`,
+          `/api/explainers/${explainerId}/panels/${sectionId}/template-html?format=square${draftColors ? "&colors=" + encodeURIComponent(draftColors) : ""}`,
           { cache: "no-store", signal: controller.signal }
         );
         if (!res.ok) {
@@ -62,12 +68,13 @@ export function TemplatedPanelPreview({
         }
         if (!cancelled) setError("Preview failed.");
       }
-    })();
+    }, draftColors ? 140 : 0);
     return () => {
+      window.clearTimeout(timer);
       cancelled = true;
       controller.abort();
     };
-  }, [explainerId, sectionId, cacheKey, templateId]);
+  }, [explainerId, sectionId, cacheKey, templateId, draftColors]);
 
   // Keep the iframe scaled to whatever width the parent card allows.
   useEffect(() => {
@@ -87,7 +94,7 @@ export function TemplatedPanelPreview({
       data-testid="templated-panel-preview"
       data-section-id={sectionId}
       data-preview-state={error ? "error" : html !== null && iframeLoaded ? "ready" : "loading"}
-      className="relative w-full overflow-hidden rounded-md border border-paper-line bg-paper-soft"
+      className="relative w-full overflow-hidden rounded-md border border-paper-line bg-white"
       style={{ aspectRatio: "1 / 1" }}
     >
       {error && (
@@ -131,6 +138,8 @@ export function TemplatedPanelPreview({
           // only, so we don't need allow-scripts.
           sandbox=""
           title={`panel-${sectionId}`}
+          className={draftColors || transparent ? "color-preview-grid" : ""}
+          tabIndex={draftColors ? -1 : undefined}
           srcDoc={html}
           onLoad={() => {
             // `load` fires before the newly written iframe necessarily has a

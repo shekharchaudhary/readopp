@@ -1,3 +1,5 @@
+import { COLOR_DIAGRAM_IDS } from "./diagramPalettes";
+import { StoryColorsSchema } from "./storyColors";
 import { z } from "zod";
 import { ICON_NAMES } from "@/lib/render/icons";
 
@@ -745,6 +747,7 @@ export const RenderedPanelSchema = z.object({
   // Optional per-slide accent. Templates fall back to the brand color and
   // then their own default when a panel has no override.
   themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  storyColors: StoryColorsSchema.optional(),
   // Optional composition override for adaptive templates. "auto" lets the
   // renderer continue choosing from the panel's structured content.
   layoutVariant: z.enum([
@@ -803,7 +806,7 @@ export type PanelPatch = {
   heading?: string;
   caption?: string;
   content?: string;
-  themeColor?: string;
+  themeColor?: string | null;
   layoutVariant?: "auto" | "cover" | "hierarchy" | "radial" | "architecture" | "chart" | "diverging" | "priorities" | "report" | "contents" | "essay";
   copyOverrides?: PanelCopyOverrides | null;
 };
@@ -907,6 +910,7 @@ export const TemplateIdSchema = z.enum([
   "terminal-brutalist",
   "engineering-spec",
   "notebook-cell",
+  ...COLOR_DIAGRAM_IDS,
   // Document
   "receipt",
   "index-card",

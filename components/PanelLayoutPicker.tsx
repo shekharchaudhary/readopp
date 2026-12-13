@@ -664,7 +664,7 @@ function PanelLayoutPreview({
           );
         }}
         className={
-          "pointer-events-none absolute left-0 top-0 block h-[1080px] w-[1080px] origin-top-left border-0 transition-opacity duration-200 " +
+          "pointer-events-none absolute left-0 top-0 block bg-white h-[1080px] w-[1080px] origin-top-left border-0 transition-opacity duration-200 " +
           (ready ? "opacity-100" : "opacity-0")
         }
         style={{ transform: `scale(${scale})` }}

@@ -7,12 +7,13 @@ import { EXPORTS_DIR } from "@/lib/export/screenshot";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const FILENAME_OK = /^[a-z0-9._-]+\.(png|mp4|pdf)$/i;
+const FILENAME_OK = /^[a-z0-9._-]+\.(png|mp4|pdf|zip)$/i;
 
 const CONTENT_TYPES: Record<string, string> = {
   png: "image/png",
   mp4: "video/mp4",
   pdf: "application/pdf",
+  zip: "application/zip",
 };
 
 export async function GET(
@@ -38,7 +39,7 @@ export async function GET(
     headers: {
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=86400, immutable",
-      "Content-Disposition": `inline; filename="${name}"`,
+      "Content-Disposition": `${ext === "zip" ? "attachment" : "inline"}; filename="${name}"`,
     },
   });
 }

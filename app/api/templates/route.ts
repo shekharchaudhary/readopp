@@ -9,6 +9,8 @@ import { recommendTemplates } from "@/lib/templates/recommend";
 import { canUseTemplate, currentEntitlement } from "@/lib/entitlements";
 import type { TemplateId } from "@/lib/shared/schemas";
 import { isCanvasOverride } from "@/lib/templates/canvasOverride";
+import { DIAGRAM_LAYOUTS, diagramFor } from "@/lib/shared/diagramPalettes";
+import { panelItems } from "@/lib/templates/panelCopy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +31,8 @@ export async function GET(req: Request) {
   // Only the strongest three are recommendations. The scorer returns the
   // full ranking so the design director can make constrained choices, but
   // marking every card as "recommended" would make the picker meaningless.
-  const matureIds = new Set<TemplateId>(["adaptive-editorial", "editorial-report", "modern-technical", "data-story", "bold-social"]);
+  // Rank layouts once, independently of how many palettes they offer.
+  const matureIds = new Set<TemplateId>([...DIAGRAM_LAYOUTS, "adaptive-editorial", "editorial-report", "modern-technical", "data-story", "bold-social"]);
   const recommendations = explainer
     ? recommendTemplates(
         explainer,
@@ -45,7 +48,10 @@ export async function GET(req: Request) {
   const previewPanel =
     explainer?.panels.find((panel) => !isCanvasOverride(panel.content)) ??
     explainer?.panels[0];
-  const templates = listAllTemplateIds().filter((id) => matureIds.has(id) || explainer?.template === id).map((id) => {
+  const diagramPanel = explainer?.panels.find(panel =>
+    !isCanvasOverride(panel.content) && panelItems(panel).length >= 2
+  );
+  const templates = listAllTemplateIds().map((id) => {
     const available = templateExists(id);
     // getTemplate falls back to the default for missing ids, so for the
     // "coming soon" rows we synthesise a minimal preview from the id.
@@ -58,6 +64,7 @@ export async function GET(req: Request) {
           tagline: def.tagline,
           audience: def.audience,
           preview: def.preview,
+          previewSectionId: diagramFor(id) ? diagramPanel?.sectionId : undefined,
           available: true,
           locked: !canUseTemplate(entitlement.plan, def.id),
           recommendation: recommendedById.get(def.id) ?? null,

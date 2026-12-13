@@ -25,6 +25,7 @@ export function canvasSeedVersion(
     panel.heading,
     panel.caption,
     panel.themeColor ?? "default",
+    ...(panel.storyColors ? [contentChecksum(JSON.stringify(panel.storyColors))] : []),
     panel.layoutVariant ?? "auto",
     resolvedLayout ?? "isolated",
     contentChecksum(JSON.stringify(panel.copyOverrides ?? {})),

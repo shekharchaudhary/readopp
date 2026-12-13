@@ -133,7 +133,7 @@ export function PanelCard({
   // preview instead of the SVG editor surface, so inline editing is off.
   const canvasOverride = isCanvasOverride(panel.content);
   const hasVisualTemplate =
-    Boolean(explainerId) && template !== undefined && template !== "tachyon";
+    Boolean(explainerId) && template !== undefined && (template !== "tachyon" || Boolean(panel.storyColors));
   const templatedPreview = hasVisualTemplate && !canvasOverride;
   // Body edits (raw SVG mutation, theme swap) only make sense when the
   // SVG editor is the surface — templates ignore the original SVG.
@@ -339,17 +339,17 @@ export function PanelCard({
     }
   }
 
-  async function applyTheme(triple: ColorTriple) {
+  async function applyTheme(triple: ColorTriple | null) {
     if (templatedPreview && onEdit) {
       setThemeBusy(true);
       try {
-        await onEdit(panel.sectionId, { themeColor: triple.stroke });
+        await onEdit(panel.sectionId, { themeColor: triple?.stroke ?? null });
       } finally {
         setThemeBusy(false);
       }
       return;
     }
-    if (!onEdit) return;
+    if (!onEdit || !triple) return;
     const next = themeSvg(panel.content, triple);
     if (next === panel.content) return;
     setThemeBusy(true);
@@ -543,6 +543,7 @@ export function PanelCard({
 
       {themeOpen && canTheme && (
         <PanelThemePopover
+          onResetAccent={templatedPreview && panel.themeColor ? () => applyTheme(null) : undefined}
           busy={themeBusy}
           onColorChange={applyTheme}
           onClose={(reason) => {
@@ -561,11 +562,12 @@ export function PanelCard({
       <div className="force-light bg-white p-4">
         {templatedPreview && explainerId && template ? (
           <TemplatedPanelPreview
+            transparent={panel.storyColors?.background === "transparent"}
             explainerId={explainerId}
             sectionId={panel.sectionId}
             templateId={template}
             // Re-fetch when content edits would change the rendered output.
-            cacheKey={`${panel.heading ?? ""}::${panel.caption ?? ""}::${panel.content?.length ?? 0}::${panel.themeColor ?? "default"}::${panel.layoutVariant ?? "auto"}::${JSON.stringify(panel.copyOverrides ?? {})}`}
+            cacheKey={`${panel.heading ?? ""}::${panel.caption ?? ""}::${panel.content?.length ?? 0}::${panel.themeColor ?? "default"}::${JSON.stringify(panel.storyColors)}::${panel.layoutVariant ?? "auto"}::${JSON.stringify(panel.copyOverrides ?? {})}`}
           />
         ) : panel.format === "svg" ? (
           canEditContent ? (

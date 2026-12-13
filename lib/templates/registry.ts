@@ -1,3 +1,5 @@
+import { withStoryColors } from "./templateColors";
+import { colorDiagramTemplates } from "./color-diagrams";
 import { TemplateIdSchema, type TemplateId } from "../shared/schemas";
 import type { TemplateDef } from "./types";
 import { DEFAULT_TEMPLATE_ID } from "./default";
@@ -33,6 +35,7 @@ import { terminalBrutalistTemplate } from "./terminal-brutalist";
  * stored another template continue to render with that identity.
  */
 const TEMPLATES: Record<TemplateId, TemplateDef | undefined> = {
+  ...colorDiagramTemplates,
   // Default
   tachyon: tachyonTemplate,
   // Editorial
@@ -66,6 +69,11 @@ const TEMPLATES: Record<TemplateId, TemplateDef | undefined> = {
   "data-story": dataStoryTemplate,
   "bold-social": boldSocialTemplate,
 };
+
+for (const id of Object.keys(TEMPLATES) as TemplateId[]) {
+  const template = TEMPLATES[id];
+  if (template) TEMPLATES[id] = withStoryColors(template);
+}
 
 export { DEFAULT_TEMPLATE_ID } from "./default";
 

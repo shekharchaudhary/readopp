@@ -23,7 +23,7 @@ const PatchSchema = z
     heading: z.string().trim().min(1).max(MAX_HEADING).optional(),
     caption: z.string().trim().max(MAX_CAPTION).optional(),
     content: z.string().max(MAX_CONTENT).optional(),
-    themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
     layoutVariant: z.enum(["auto", "cover", "hierarchy", "radial", "architecture", "chart", "diverging", "priorities", "report", "contents", "essay"]).optional(),
     copyOverrides: PanelCopyOverridesSchema.nullable().optional(),
   })

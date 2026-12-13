@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { canvasSeedVersion } from "../lib/editor/canvasSeed";
+import { createEditableTemplateScene } from "../lib/editor/templateScene";
+import { buildVideoHtml } from "../lib/export/buildVideoHtml";
+import { diagramFor } from "../lib/shared/diagramPalettes";
+import { ExplainerSchema, type Explainer, type RenderedPanel } from "../lib/shared/schemas";
+import {
+  contrastRatio, readableInk, resolveColors, setPanelColors, storyColors, StoryColorsSchema, type StoryColors,
+} from "../lib/shared/storyColors";
+import { markCanvasOverride, renderPanelWithCanvasOverride } from "../lib/templates/canvasOverride";
+import { getTemplate, listAvailableTemplates } from "../lib/templates/registry";
+import { templateColors } from "../lib/templates/templateColors";
+
+const panel: RenderedPanel = {
+  sectionId: "guide", heading: "How an idea becomes a story", caption: "Review the evidence before you publish.",
+  format: "svg", content: '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#1A1A1A"/></svg>',
+  validated: true, fallback: false, edited: false,
+  plan: {
+    sectionId: "guide", visualType: "framework", caption: "Build with evidence.", narrativeReason: "Explain the steps.",
+    framework: { label: "Our process", steps: ["Collect", "Review", "Draft", "Publish"].map(name => ({ name, description: "Read your notes." })) },
+  },
+};
+const story = ExplainerSchema.parse({
+  id: "colors-test", jobId: "job", url: "https://example.org/story", title: "Research notes",
+  summary: panel.caption, audienceLevel: "professional", createdAt: new Date().toISOString(), panels: [panel],
+});
+const dark = { background: "#102235", foreground: "#F0F6FB", accent: "#63FFD2" };
+const input = (explainer: Explainer) => ({
+  explainer, panel: explainer.panels[0], panelIndex: 1, totalPanels: explainer.panels.length, format: "square" as const,
+});
+
+async function main() {
+  const templates = listAvailableTemplates();
+  const badColors = [
+    { background: "red" }, { foreground: "transparent" }, { accent: "#123456;</style>" },
+    { paletteId: "fake" }, { stages: ["#112233"] }, { background: null }, { anotherField: "hello" },
+  ];
+  for (const value of badColors) assert.equal(StoryColorsSchema.safeParse(value).success, false);
+  for (const paper of ["#000000", "#FFFFFF", "#778899", "#FFCC00", "#9F124E"]) {
+    assert.ok(contrastRatio(readableInk(paper), paper) >= 4.5);
+    const theme = resolveColors(dark, { background: paper, accent: paper });
+    assert.ok(contrastRatio(theme.foreground, paper) >= 4.5);
+    assert.ok(contrastRatio(theme.accentText, paper) >= 4.5);
+    assert.equal(theme.accent, paper);
+  }
+  const diagramColors: StoryColors = { ...dark, stages: ["#0A1333", "#FFBBCC", "#33CCFF", "#FCA937"], focus: "#AB369B", paletteId: "classic" };
+  const panels = setPanelColors([panel, { ...panel, sectionId: "second" }], diagramColors);
+  const reordered = { ...story, panels: panels.reverse() };
+  assert.deepEqual(storyColors(reordered, "focus-callout"), diagramColors);
+  assert.deepEqual(storyColors(reordered, "process-flow-moss"), dark);
+  assert.deepEqual(storyColors(reordered, "swiss-poster"), dark);
+  assert.equal(templateColors(getTemplate("color-roadmap"), reordered, null, "#C91473").accent, "#C91473");
+  assert.notEqual(canvasSeedVersion(panel, "swiss-poster"), canvasSeedVersion(panels[1], "swiss-poster"));
+
+  for (const template of templates) {
+    const id = template.id;
+    const diagram = diagramFor(id);
+    const colors = diagram ? { ...diagramColors, paletteId: diagram.palette.id } : dark;
+    const original = { ...story, template: id };
+    const custom = ExplainerSchema.parse(JSON.parse(JSON.stringify({ ...original, panels: setPanelColors(story.panels, colors) })));
+    assert.deepEqual(storyColors(custom), colors, id);
+    const clear = { ...original, panels: setPanelColors(story.panels, { background: "transparent" }) };
+    const reset = { ...custom, panels: setPanelColors(custom.panels, null) };
+    assert.equal(templateColors(template, clear).background, "transparent");
+    assert.deepEqual(storyColors(reset), undefined);
+    assert.equal(await renderPanelWithCanvasOverride(template, input(original)),
+      await renderPanelWithCanvasOverride(template, input(reset)), id + " reset");
+    for (const format of ["square", "vertical", "landscape"] as const) {
+      const args = { ...input(custom), format };
+      const html = await renderPanelWithCanvasOverride(template, args);
+      const source = await template.renderAttribution(args);
+      for (const color of Object.values(dark)) {
+        assert.ok(html.includes(color), id + " " + format + " missing " + color);
+        assert.ok(source.includes(color), id + " " + format + " attribution missing " + color);
+      }
+      if (diagram) for (const color of diagramColors.stages!) assert.ok(html.includes(color), id);
+      for (const doc of [await renderPanelWithCanvasOverride(template, { ...input(clear), format }),
+        await template.renderAttribution({ explainer: clear, format })]) {
+        assert.match(doc, /background:\s*transparent/, id);
+      }
+    }
+    const scene = createEditableTemplateScene({ ...input(custom), template: id });
+    assert.equal((scene.appState as { viewBackgroundColor: string }).viewBackgroundColor, dark.background, id);
+    const authored = { ...panel, content: markCanvasOverride(panel.content) };
+    assert.equal(await renderPanelWithCanvasOverride(template, { ...input(custom), panel: authored }),
+      await renderPanelWithCanvasOverride(template, { ...input(original), panel: authored }), id + " authored panel");
+  }
+  const template = getTemplate("tachyon");
+  const clearCanvas = { ...panel, content: markCanvasOverride('<svg data-readopp-paper="transparent"/>') };
+  const canvas = await renderPanelWithCanvasOverride(template, { ...input(story), panel: clearCanvas });
+  assert.match(canvas, /background:transparent/);
+  const explainer = { ...story, panels: setPanelColors(story.panels, dark) };
+  const html = await template.renderPanel(input(explainer));
+  assert.ok(html.includes(panel.content), "leave embedded artwork unchanged");
+  const video = await buildVideoHtml({ template, explainer, format: "square" });
+  assert.ok(video.html.includes("background: " + dark.background));
+  const transparent = { ...story, panels: setPanelColors(story.panels, { background: "transparent" }) };
+  const opaqueVideo = await buildVideoHtml({ template, explainer: transparent, format: "vertical" });
+  assert.ok(opaqueVideo.html.includes("background: #FFFFFF"));
+  console.log("Passed " + templates.length + " templates across three formats, source slides, native scenes, resets and video colors.");
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

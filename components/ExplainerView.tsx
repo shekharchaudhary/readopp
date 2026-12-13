@@ -7,6 +7,10 @@ import { ExportSheet } from "./ExportSheet";
 import { PanelCard } from "./PanelCard";
 import { ResumeDownload } from "./ResumeDownload";
 import { TemplatePicker } from "./TemplatePicker";
+import { ColorStudio } from "./ColorStudio";
+import { TemplatedPanelPreview } from "./TemplatedPanelPreview";
+import { storyColors, templateDefaults, type ColorDefaults, type StoryColors } from "@/lib/shared/storyColors";
+import { isCanvasOverride } from "@/lib/templates/canvasOverride";
 import type {
   Explainer,
   PanelPatch,
@@ -17,17 +21,22 @@ import { DEFAULT_TEMPLATE_ID } from "@/lib/templates/default";
 
 interface Props {
   explainer: Explainer;
+  templatePreview: ColorDefaults;
+  brandColor?: string | null;
   canExport?: boolean;
   justCreated?: boolean;
 }
 
 export function ExplainerView({
   explainer: initial,
+  templatePreview,
+  brandColor,
   canExport = true,
   justCreated = false,
 }: Props) {
   const router = useRouter();
   const [explainer, setExplainer] = useState<Explainer>(initial);
+  const [defaults, setDefaults] = useState(templatePreview);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportPanelId, setExportPanelId] = useState<string | undefined>(
     undefined
@@ -41,12 +50,25 @@ export function ExplainerView({
   // pre-save content.
   useEffect(() => {
     setExplainer(initial);
-  }, [initial]);
+    setDefaults(templatePreview);
+  }, [initial, templatePreview]);
 
   // Explain­ers created before template selection was persisted still need
   // to render through the same mature default used by exports. Without this,
   // the page shows legacy SVG while the downloaded asset shows Swiss Social.
   const activeTemplate = explainer.template ?? DEFAULT_TEMPLATE_ID;
+  const managed = explainer.panels.filter(panel => !isCanvasOverride(panel.content));
+
+  async function saveColors(colors: StoryColors | null) {
+    const res = await fetch(`/api/explainers/${encodeURIComponent(explainer.id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ colors }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.explainer) throw new Error(data.error || "Could not save your colors.");
+    setExplainer(data.explainer);
+  }
 
   async function patchPanel(
     sectionId: string,
@@ -249,22 +271,32 @@ export function ExplainerView({
 
       {canExport && (
         <section className="rounded-2xl border border-paper-line bg-surface p-4 shadow-sm sm:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="lg:max-w-sm">
+          <div className="flex flex-col gap-4">
+            <div>
               <p className="text-sm font-semibold text-ink">Make it yours</p>
               <p className="mt-1 text-xs leading-5 text-ink-muted">
-                Pick the overall visual direction, then customize any panel
-                with its own suggested layout or the full canvas.
+                {managed.length ? "Choose a template and story colors, then fine-tune individual panels." : "These panels use custom canvas artwork. Edit their colors in the canvas."}
               </p>
             </div>
-            <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:flex-nowrap">
+            <div className="flex w-full flex-wrap items-center gap-2">
               <TemplatePicker
                 explainerId={explainer.id}
                 current={activeTemplate}
-                onChange={(next: TemplateId) =>
-                  setExplainer({ ...explainer, template: next })
-                }
+                onChange={(next, preview) => {
+                  setDefaults(preview);
+                  setExplainer(prev => ({ ...prev, template: next }));
+                }}
               />
+              {managed.length > 0 && (
+                <ColorStudio
+                  template={activeTemplate}
+                  defaults={templateDefaults(activeTemplate, defaults, brandColor)}
+                  value={storyColors(explainer, activeTemplate)}
+                  preview={draft => <StoryColorPreview explainerId={explainer.id} panels={managed} template={activeTemplate} draft={draft} />}
+                  onApply={saveColors}
+                  note={managed.length < explainer.panels.length ? "Panels edited in the canvas keep their artwork and colors." : undefined}
+                />
+              )}
               {explainer.panels[0] && (
                 <Link
                   href={`/edit/${encodeURIComponent(explainer.id)}/${encodeURIComponent(explainer.panels[0].sectionId)}`}
@@ -276,7 +308,7 @@ export function ExplainerView({
               <button
                 type="button"
                 onClick={openExportAll}
-                className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-paper transition hover:opacity-90"
+                className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-paper transition hover:opacity-90 sm:ml-auto"
               >
                 Export story
               </button>
@@ -447,11 +479,33 @@ function PanelDraggable({
   );
 }
 
-/**
- * Slim "Add panel" hairline that shows on hover. Lives between every
- * pair of panels (and at the top of the list) so the user can insert a
- * blank without scrolling to a global button.
- */
+function StoryColorPreview({ explainerId, panels, template, draft }: {
+  explainerId: string;
+  panels: Explainer["panels"];
+  template: TemplateId;
+  draft: StoryColors;
+}) {
+  const [index, setIndex] = useState(() => Math.max(0, panels.findIndex(p => !p.themeColor)));
+  const panel = panels[index] ?? panels[0];
+  return (
+    <>
+      <TemplatedPanelPreview explainerId={explainerId} sectionId={panel.sectionId}
+        templateId={template} cacheKey={panel.sectionId} draftColors={JSON.stringify(draft)} />
+      {panels.length > 1 && (
+        <div className="mt-3 flex items-center justify-center gap-3 text-xs font-medium">
+          <button type="button" aria-label="Previous preview" className="h-8 w-8 rounded-full border border-paper-line bg-surface"
+            onClick={() => setIndex((index + panels.length - 1) % panels.length)}>←</button>
+          <span aria-live="polite">Panel {index + 1} of {panels.length}</span>
+          <button type="button" aria-label="Next preview" className="h-8 w-8 rounded-full border border-paper-line bg-surface"
+            onClick={() => setIndex((index + 1) % panels.length)}>→</button>
+        </div>
+      )}
+      {panel.themeColor && <p className="mt-2 text-center text-xs text-ink-soft">This panel keeps its own accent.</p>}
+    </>
+  );
+}
+
+/** Add a blank panel at the top or between two existing panels. */
 function InsertSlot({
   label,
   busy,

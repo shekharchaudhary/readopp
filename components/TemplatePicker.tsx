@@ -2,12 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TemplateId } from "@/lib/shared/schemas";
+import { DIAGRAM_PALETTES, diagramFor, type DiagramPalette } from "@/lib/shared/diagramPalettes";
+import { DiagramPalettes } from "./DiagramPalettes";
+import { DiagramSpecimen } from "./DiagramSpecimen";
 
 /** Snapshot of one template the picker shows on its card. */
 export interface TemplateOption {
   id: TemplateId;
   name: string;
   category: string;
+  previewSectionId?: string;
   tagline: string;
   audience: string;
   preview: {
@@ -31,7 +35,7 @@ export interface TemplateOption {
 interface Props {
   explainerId: string;
   current: TemplateId | undefined;
-  onChange?: (next: TemplateId) => void;
+  onChange?: (next: TemplateId, preview: TemplateOption["preview"]) => void;
 }
 
 /**
@@ -47,6 +51,7 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
   const [customPanelCount, setCustomPanelCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState("All");
+  const [palette, setPalette] = useState<DiagramPalette>(DIAGRAM_PALETTES[0]);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -144,7 +149,8 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
         setError(body.error ?? "Failed to switch template.");
         return;
       }
-      onChange?.(id);
+      const applied = options?.find(option => option.id === id);
+      if (applied) onChange?.(id, applied.preview);
       closePicker();
     } catch {
       setError("Could not switch the visual direction. Try again.");
@@ -156,27 +162,34 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
   const currentLabel =
     options?.find((o) => o.id === current)?.name ??
     (current ? humanizeTemplateId(current) : "Swiss Social");
-  const visible = useMemo(
-    () =>
-      options
-        ?.filter((option) => category === "All" || option.category === category)
-        .sort((a, b) => (a.recommendation?.rank ?? 99) - (b.recommendation?.rank ?? 99)) ?? [],
-    [category, options]
-  );
+  const visible = useMemo(() => {
+    if (!options) return [];
+    const byId = new Map(options.map(option => [option.id, option]));
+    return options.flatMap(option => {
+      if (category !== "All" && option.category !== category) return [];
+      const diagram = diagramFor(option.id);
+      if (!diagram) return [option];
+      if (diagram.palette.id !== palette.id) return [];
+      return [{ ...option, recommendation: byId.get(diagram.layout)?.recommendation }];
+    }).sort((a, b) => (a.recommendation?.rank ?? 99) - (b.recommendation?.rank ?? 99));
+  }, [category, options, palette]);
 
   return (
     <>
       <button
         ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setPalette(diagramFor(current)?.palette ?? DIAGRAM_PALETTES[0]);
+          setOpen(true);
+        }}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls="template-picker-dialog"
-        className="group inline-flex items-center gap-2 rounded-full border border-paper-line bg-surface px-4 py-2 text-sm font-medium text-ink-soft transition hover:border-sky hover:text-sky-deep"
+        className="group inline-flex max-w-full items-center gap-2 rounded-full border border-paper-line bg-surface px-4 py-2 text-sm font-medium text-ink-soft transition hover:border-sky hover:text-sky-deep"
       >
         <span className="grid h-5 w-5 place-items-center rounded-full bg-sky-soft text-[10px] text-sky-deep">✦</span>
-        {currentLabel}
+        <span className="truncate">{currentLabel}</span>
         <span className="text-[10px] transition-transform group-hover:translate-y-0.5">↓</span>
       </button>
 
@@ -189,7 +202,7 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
             ref={dialogRef}
             id="template-picker-dialog"
             role="dialog"
-      data-motion-dialog
+            data-motion-dialog
             aria-modal="true"
             aria-labelledby="template-picker-title"
             tabIndex={-1}
@@ -202,7 +215,11 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
                 <div>
                   <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-deep">Design direction</div>
                   <h2 id="template-picker-title" className="font-display text-[28px] font-medium leading-[.98] tracking-[-0.03em] text-ink sm:text-4xl">Choose a mature visual direction.</h2>
-                  <p className="mt-2 max-w-2xl text-[13px] leading-5 text-ink-soft sm:text-sm sm:leading-6">Preview your first panel, see why each direction fits, then choose one. Readopp composes every panel around its idea.</p>
+                  <p className="mt-2 max-w-2xl text-[13px] leading-5 text-ink-soft sm:text-sm sm:leading-6">
+                    {category === "Diagrams"
+                      ? "Try a palette, then choose a layout to apply it."
+                      : <>Preview your story. Compare {DIAGRAM_PALETTES.length} palettes in Diagrams.</>}
+                  </p>
                   {customPanelCount > 0 ? (
                     <p className="mt-2.5 inline-flex rounded-2xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-4 text-amber-900 sm:text-[11px]">
                       {customPanelCount} canvas-customized panel{customPanelCount === 1 ? "" : "s"} will stay exactly as designed; the remaining panels adopt the new direction.
@@ -222,8 +239,11 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
               {options && (
                 <div className="mt-4 flex gap-2 overflow-x-auto pb-1 sm:mt-5">
                   {["All", ...CATEGORY_ORDER.filter((c) => options.some((o) => o.category === c))].map((cat) => (
-                    <button key={cat} type="button" onClick={() => setCategory(cat)} className={"shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition " + (category === cat ? "border-sky bg-sky text-white" : "border-paper-line bg-surface text-ink-muted hover:border-ink-muted hover:text-ink")}>
-                      {cat}{cat === "All" ? ` · ${options.length}` : ""}
+                    <button key={cat} type="button" aria-pressed={category === cat} onClick={() => {
+                      setCategory(cat);
+                      if (dialogRef.current) dialogRef.current.scrollTop = 0;
+                    }} className={"shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition " + (category === cat ? "border-sky bg-sky text-white" : "border-paper-line bg-surface text-ink-muted hover:border-ink-muted hover:text-ink")}>
+                      {cat}
                     </button>
                   ))}
                 </div>
@@ -242,6 +262,12 @@ export function TemplatePicker({ explainerId, current, onChange }: Props) {
               </div>
             ) : (
               <div className="p-5 sm:p-8">
+                {category === "Diagrams" && (
+                  <div className="mb-4 sm:mb-6">
+                    <h3 className="sr-only">Color palette</h3>
+                    <DiagramPalettes selected={palette} onSelect={setPalette} />
+                  </div>
+                )}
                 {category === "All" ? (
                   <div className="space-y-10">
                     <TemplateSection
@@ -346,10 +372,9 @@ function TemplateSection({
   );
 }
 
-/** Bucket templates into stable display order — Default first so the user
- *  can always fall back to Tachyon, then Editorial · Reader · Technical ·
- *  Document · Bold. Anything unknown lands at the end. */
+/** Keep the palette controls easy to reach on narrow screens. */
 const CATEGORY_ORDER: string[] = [
+  "Diagrams",
   "Default",
   "Modern",
   "Editorial",
@@ -389,7 +414,7 @@ function TemplateCard({
       <div
         className={"template-specimen template-specimen--" + option.category.toLowerCase() + " relative aspect-square overflow-hidden"}
         style={{
-          background: option.preview.background,
+          background: option.preview.background === "transparent" ? "#FFFFFF" : option.preview.background,
           color: option.preview.foreground,
           fontFamily: option.preview.fontFamily,
         }}
@@ -397,7 +422,7 @@ function TemplateCard({
         {previewSectionId ? (
           <LiveTemplatePreview
             explainerId={explainerId}
-            sectionId={previewSectionId}
+            sectionId={option.previewSectionId ?? previewSectionId}
             templateId={option.id}
             eager={Boolean(option.recommendation)}
           />
@@ -510,7 +535,7 @@ function LiveTemplatePreview({
     <div
       ref={frameRef}
       data-template-preview-state={loaded ? "ready" : "loading"}
-      className="absolute inset-0 bg-paper-soft"
+      className={loaded ? "absolute inset-0" : "absolute inset-0 bg-paper-soft"}
     >
       {!loaded ? (
         <div className="absolute inset-0 grid place-items-center">
@@ -523,7 +548,7 @@ function LiveTemplatePreview({
         sandbox=""
         loading={eager ? "eager" : "lazy"}
         tabIndex={-1}
-        title={`${templateId} preview using your first panel`}
+        title={`${templateId} preview using your story`}
         src={src}
         onLoad={() =>
           requestAnimationFrame(() =>
@@ -531,7 +556,7 @@ function LiveTemplatePreview({
           )
         }
         className={
-          "pointer-events-none absolute left-0 top-0 h-[1080px] w-[1080px] origin-top-left border-0 " +
+          "pointer-events-none absolute left-0 top-0 bg-white h-[1080px] w-[1080px] origin-top-left border-0 " +
           (loaded ? "opacity-100" : "opacity-0")
         }
         style={{ transform: `scale(${scale})` }}
@@ -541,6 +566,8 @@ function LiveTemplatePreview({
 }
 
 function FallbackSpecimen({ option }: { option: TemplateOption }) {
+  const diagram = diagramFor(option.id);
+  if (diagram) return <DiagramSpecimen id={diagram.id} />;
   return (
     <div className="absolute inset-0 flex items-end overflow-hidden p-5">
       <div aria-hidden className="absolute inset-0 opacity-80" style={{ background: `linear-gradient(135deg, transparent 48%, ${option.preview.accent}22 48%, ${option.preview.accent}22 52%, transparent 52%)` }} />

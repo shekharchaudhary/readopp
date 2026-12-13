@@ -46,6 +46,7 @@ export interface TemplateDef {
   category:
     | "Editorial"
     | "Reader"
+    | "Diagrams"
     | "Technical"
     | "Document"
     | "Bold"

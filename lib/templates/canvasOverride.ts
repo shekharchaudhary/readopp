@@ -33,9 +33,16 @@ export function clearCanvasOverride(svg: string): string {
   );
 }
 
-function renderCanvasOverride(content: string, format: ExportFormat): string {
+/** Preserve the canvas author's own paper, including on a different template.
+ * Older canvas SVGs didn't include the paper hint and keep their usual mat. */
+export function canvasBackground(content: string, template: TemplateDef): string {
+  const paper = content.slice(0, 2000).match(/<svg\b[^>]*\sdata-readopp-paper=["'](transparent|#[0-9a-f]{6})["']/i);
+  return paper?.[1] ?? (template.preview.background === "transparent" ? "transparent" : "#FAF9F5");
+}
+
+function renderCanvasOverride(content: string, format: ExportFormat, background: string): string {
   const { w, h } = EXPORT_DIMENSIONS[format];
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>*{box-sizing:border-box}html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:#FAF9F5}body{display:grid;place-items:center}svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%}</style></head><body>${content}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>*{box-sizing:border-box}html,body{margin:0;width:${w}px;height:${h}px;overflow:hidden;background:${background}}body{display:grid;place-items:center}svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%}</style></head><body>${content}</body></html>`;
 }
 
 /**
@@ -48,7 +55,7 @@ export async function renderPanelWithCanvasOverride(
   input: PanelRenderInput
 ): Promise<string> {
   if (isCanvasOverride(input.panel.content)) {
-    return renderCanvasOverride(input.panel.content, input.format);
+    return renderCanvasOverride(input.panel.content, input.format, canvasBackground(input.panel.content, template));
   }
   // Preview, canvas, and export share this native scene for square panels.
   // Keeping one renderer prevents "looks close" drift between the chosen

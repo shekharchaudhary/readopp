@@ -257,6 +257,7 @@ export function NodeEditPopover({
 // ============================================================================
 
 interface ThemePopoverProps {
+  onResetAccent?: () => void;
   /** Position within the panel's relative-positioned wrapper. */
   position?: { top?: number; right?: number; left?: number };
   busy?: boolean;
@@ -266,6 +267,7 @@ interface ThemePopoverProps {
 }
 
 export function PanelThemePopover({
+  onResetAccent,
   position,
   busy,
   onColorChange,
@@ -309,6 +311,8 @@ export function PanelThemePopover({
       </p>
 
       <ColorPanel currentPalette={null} busy={busy} onChange={onColorChange} />
+      {onResetAccent && <button type="button" disabled={busy} onClick={onResetAccent}
+        className="text-left text-xs font-medium text-sky-deep hover:underline">Use story accent</button>}
 
       <div className="my-1 h-px bg-paper-line" />
       <div className="flex items-center justify-end px-1">

@@ -1,3 +1,8 @@
+import { storyColors, readableInk } from "../shared/storyColors";
+import { templateColors } from "../templates/templateColors";
+import { colorDiagramShapes } from "../templates/color-diagrams";
+import { LINE_HEIGHT, type DiagramShape } from "../templates/diagramDrawing";
+import { diagramFor, diagramPaper } from "../shared/diagramPalettes";
 import type { BrandKit, Explainer, RenderedPanel, TemplateId } from "../shared/schemas";
 import { sourceLabel } from "../shared/source";
 import { panelItems, panelKicker, panelPrimary } from "../templates/panelCopy";
@@ -14,6 +19,9 @@ interface SceneStyle {
   paper: string;
   ink: string;
   muted: string;
+  onAccent: string;
+  accentText: string;
+  rule?: string;
   accent: string;
   sans: number;
   serif: number;
@@ -252,7 +260,9 @@ function line(x: number, y: number, dx: number, dy: number, color: string, width
 }
 
 function styleFor(input: SceneInput): SceneStyle {
-  const preview = getTemplate(input.template).preview;
+  const template = getTemplate(input.template);
+  const customized = storyColors(input.explainer, input.template);
+  const theme = templateColors(template, input.explainer, input.brand, input.panel.themeColor);
   const identity = input.template;
   const mutedByIdentity: Partial<Record<TemplateId, string>> = {
     "editorial-report": "#625E57",
@@ -262,10 +272,13 @@ function styleFor(input: SceneInput): SceneStyle {
   };
   return {
     identity,
-    paper: preview.background || "#F5F2EA",
-    ink: preview.foreground || "#101010",
-    muted: mutedByIdentity[identity] ?? "#716E67",
-    accent: input.panel.themeColor ?? input.brand?.color ?? preview.accent ?? "#E8422F",
+    paper: theme.paper,
+    ink: theme.foreground,
+    onAccent: customized ? theme.onAccent : "#FFFFFF",
+    accentText: customized ? theme.accentText : theme.accent,
+    rule: customized ? theme.rule : undefined,
+    muted: customized ? theme.muted : mutedByIdentity[identity] ?? "#716E67",
+    accent: theme.accent,
     sans: 2,
     serif: 4,
     headingFamily:
@@ -311,7 +324,7 @@ function header(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
     elements.push(rect(48, 48, 984, headerBottom - 48, style.ink));
     elements.push(rect(48, 48, 14, headerBottom - 48, style.accent));
   }
-  elements.push(text(panelKicker(panel, kicker).toUpperCase(), headerX, 72, 840, 21, dataHeader ? "#8DDAA8" : style.accent, { family: style.labelFamily, bold: true }));
+  elements.push(text(panelKicker(panel, kicker).toUpperCase(), headerX, 72, 840, 21, dataHeader ? (style.rule ? style.paper : "#8DDAA8") : style.accentText, { family: style.labelFamily, bold: true }));
   elements.push(heading);
   return 112 + Number(heading.height ?? resolvedSize);
 }
@@ -320,15 +333,15 @@ function header(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
 function identityDecoration(elements: SceneElement[], style: SceneStyle) {
   if (style.identity === "editorial-report") {
     elements.push(line(72, 48, 936, 0, style.accent, 3));
-    elements.push(line(72, 990, 936, 0, "#D8D2C8", 1));
+    elements.push(line(72, 990, 936, 0, style.rule ?? "#D8D2C8", 1));
     return;
   }
   if (style.identity === "modern-technical") {
     for (let x = 90; x < 1080; x += 90) {
-      elements.push(line(x, 0, 0, 1080, "#DCE8EF", 1));
+      elements.push(line(x, 0, 0, 1080, style.rule ?? "#DCE8EF", 1));
     }
     for (let y = 90; y < 1080; y += 90) {
-      elements.push(line(0, y, 1080, 0, "#DCE8EF", 1));
+      elements.push(line(0, y, 1080, 0, style.rule ?? "#DCE8EF", 1));
     }
     elements.push(line(6, 6, 1068, 0, style.accent, 10));
     elements.push(line(1074, 6, 0, 1068, style.accent, 10));
@@ -338,7 +351,7 @@ function identityDecoration(elements: SceneElement[], style: SceneStyle) {
   }
   if (style.identity === "data-story") {
     for (let y = 360; y < 1010; y += 120) {
-      elements.push(line(0, y, 1080, 0, "#DDE5DE", 1));
+      elements.push(line(0, y, 1080, 0, style.rule ?? "#DDE5DE", 1));
     }
     elements.push(rect(36, 360, 10, 570, style.accent));
     return;
@@ -353,7 +366,7 @@ function identityDecoration(elements: SceneElement[], style: SceneStyle) {
     return;
   }
   for (let x = 216; x < 1080; x += 216) {
-    elements.push(line(x, 0, 0, 1080, "#E7E3D9", 1));
+    elements.push(line(x, 0, 0, 1080, style.rule ?? "#E7E3D9", 1));
   }
 }
 
@@ -422,19 +435,19 @@ function hierarchy(elements: SceneElement[], panel: RenderedPanel, style: SceneS
     const x = 540 - width / 2;
     const y = pyramidTop + index * pyramidStep;
     elements.push(rect(x, y, width, 70, style.accent, style.ink, 8));
-    elements.push(text(item.title, x + 20, y + 21, width - 40, 20, "#FFFFFF", { align: "center", bold: true, maxLines: 2 }));
+    elements.push(text(item.title, x + 20, y + 21, width - 40, 20, style.onAccent, { align: "center", bold: true, maxLines: 2 }));
   });
   items.forEach((item, index) => {
     const x = index % 2 === 0 ? 72 : 560;
     const y = 820 + Math.floor(index / 2) * 95;
     elements.push(line(x, y, 448, 0, style.ink, 1));
-    elements.push(text(String(index + 1).padStart(2, "0"), x, y + 14, 44, 18, style.accent, { bold: true }));
+    elements.push(text(String(index + 1).padStart(2, "0"), x, y + 14, 44, 18, style.accentText, { bold: true }));
     elements.push(text(item.detail || item.title, x + 55, y + 12, 380, 17, style.ink));
   });
 }
 
 function radial(elements: SceneElement[], panel: RenderedPanel, style: SceneStyle) {
-  elements.push(text(panelKicker(panel, "THE SYSTEM").toUpperCase(), 72, 72, 370, 21, style.accent, { family: style.labelFamily, bold: true }));
+  elements.push(text(panelKicker(panel, "THE SYSTEM").toUpperCase(), 72, 72, 370, 21, style.accentText, { family: style.labelFamily, bold: true }));
   const headingSize = fittedFontSize(panel.heading, 360, 52 * style.headingScale, 5, style.headingFamily, 32);
   elements.push(text(panel.heading, 72, 112, 360, headingSize, style.ink, {
     family: style.headingFamily,
@@ -446,7 +459,7 @@ function radial(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
   const cy = 585;
   elements.push(ellipse(cx - 205, cy - 205, 410, 410, "transparent", style.muted));
   elements.push(ellipse(cx - 82, cy - 82, 164, 164, style.accent, style.accent));
-  elements.push(text(panel.plan?.stat?.value ?? "CORE", cx - 66, cy - 13, 132, 23, "#FFFFFF", { align: "center", bold: true, maxLines: 1 }));
+  elements.push(text(panel.plan?.stat?.value ?? "CORE", cx - 66, cy - 13, 132, 23, style.onAccent, { align: "center", bold: true, maxLines: 1 }));
   const items = copyItems(panel).slice(0, 6);
   items.forEach((item, index) => {
     const angle = -Math.PI / 2 + index * (Math.PI * 2 / Math.max(1, items.length));
@@ -504,7 +517,7 @@ function architecture(elements: SceneElement[], panel: RenderedPanel, style: Sce
       figureTop + 20,
       500,
       16,
-      style.accent,
+      style.accentText,
       { family: style.labelFamily, bold: true }
     )
   );
@@ -564,7 +577,7 @@ function architecture(elements: SceneElement[], panel: RenderedPanel, style: Sce
       )
     );
     elements.push(
-      text(item.title, x + 22, y + 18, width - 44, compactGrid ? 20 : 22, featured ? "#FFFFFF" : style.ink, {
+      text(item.title, x + 22, y + 18, width - 44, compactGrid ? 20 : 22, featured ? style.onAccent : style.ink, {
         align: "center",
         bold: true,
         maxLines: 2,
@@ -572,7 +585,7 @@ function architecture(elements: SceneElement[], panel: RenderedPanel, style: Sce
     );
     if (item.detail) {
       elements.push(
-        text(item.detail, x + 22, y + 70, width - 44, compactGrid ? 14 : 15, featured ? "#FFFFFF" : style.muted, {
+        text(item.detail, x + 22, y + 70, width - 44, compactGrid ? 14 : 15, featured ? style.onAccent : style.muted, {
           align: "center",
           maxLines: 2,
         })
@@ -609,9 +622,9 @@ function editorialArchitecture(
     };
   });
 
-  elements.push(rect(72, figureTop, 936, figureBottom - figureTop, "transparent", "#D8D2C8"));
+  elements.push(rect(72, figureTop, 936, figureBottom - figureTop, "transparent", style.rule ?? "#D8D2C8"));
   elements.push(
-    text("FIGURE · RELATIONSHIP MAP", 94, figureTop + 18, 420, 16, style.accent, {
+    text("FIGURE · RELATIONSHIP MAP", 94, figureTop + 18, 420, 16, style.accentText, {
       family: style.labelFamily,
       bold: true,
     })
@@ -673,9 +686,9 @@ function chart(elements: SceneElement[], panel: RenderedPanel, style: SceneStyle
   const negativeColor = negativeDataColor(style.accent);
   const editorialFigure = style.identity === "editorial-report";
   if (editorialFigure) {
-    elements.push(rect(72, 326, 936, 572, "transparent", "#D8D2C8"));
+    elements.push(rect(72, 326, 936, 572, "transparent", style.rule ?? "#D8D2C8"));
     elements.push(
-      text("FIGURE · EVIDENCE DISTRIBUTION", 94, 346, 430, 16, style.accent, {
+      text("FIGURE · EVIDENCE DISTRIBUTION", 94, 346, 430, 16, style.accentText, {
         family: style.labelFamily,
         bold: true,
       })
@@ -693,7 +706,7 @@ function chart(elements: SceneElement[], panel: RenderedPanel, style: SceneStyle
       const width = Math.max(12, Math.abs(value) / max * 250);
       elements.push(rect(value < 0 ? 570 - width : 570, y + 7, width, 34, value < 0 ? negativeColor : "#258A55"));
     } else {
-      elements.push(rect(320, y + 7, 560, 34, "#E2DED4"));
+      elements.push(rect(320, y + 7, 560, 34, style.rule ?? "#E2DED4"));
       elements.push(rect(320, y + 7, Math.max(12, Math.abs(value) / max * 560), 34, value < 0 ? negativeColor : style.accent));
     }
     elements.push(text(display, 900, y + 4, 108, 20, style.ink, { bold: true }));
@@ -717,7 +730,7 @@ function report(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
     elements.push(rect(48, 48, 984, 245, style.ink));
     elements.push(rect(48, 48, 14, 245, style.accent));
   }
-  elements.push(text(panelKicker(panel, "THE FIELD NOTE"), dataHeader ? 92 : 72, 60, dataHeader ? 852 : 936, 18, dataHeader ? "#8DDAA8" : style.ink, { align: dataHeader ? "left" : "center", family: style.labelFamily, bold: dataHeader }));
+  elements.push(text(panelKicker(panel, "THE FIELD NOTE"), dataHeader ? 92 : 72, 60, dataHeader ? 852 : 936, 18, dataHeader ? (style.rule ? style.paper : "#8DDAA8") : style.ink, { align: dataHeader ? "left" : "center", family: style.labelFamily, bold: dataHeader }));
   const reportHeadingSize = fittedFontSize(
     panel.heading,
     880,
@@ -764,7 +777,7 @@ function report(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
     panel.plan?.framework?.label ??
     (panel.plan?.nodes?.length ? "Relationship map" : "Key points");
   elements.push(
-    text(`FRAMEWORK · ${centerLabel}`.toUpperCase(), 72, 300, 936, 16, style.accent, {
+    text(`FRAMEWORK · ${centerLabel}`.toUpperCase(), 72, 300, 936, 16, style.accentText, {
       family: style.labelFamily,
       bold: true,
       maxLines: 1,
@@ -779,10 +792,10 @@ function report(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
   items.forEach((item, index) => {
     const x = 72 + (index % 2) * (cardWidth + cardGapX);
     const y = gridTop + Math.floor(index / 2) * (cardHeight + cardGapY);
-    elements.push(rect(x, y, cardWidth, cardHeight, style.paper, "#D8D2C8", 10));
+    elements.push(rect(x, y, cardWidth, cardHeight, style.paper, style.rule ?? "#D8D2C8", 10));
     elements.push(rect(x, y, 8, cardHeight, style.accent));
     elements.push(
-      text(String(index + 1).padStart(2, "0"), x + 24, y + 20, 36, 16, style.accent, {
+      text(String(index + 1).padStart(2, "0"), x + 24, y + 20, 36, 16, style.accentText, {
         family: style.labelFamily,
         bold: true,
       })
@@ -810,7 +823,7 @@ function report(elements: SceneElement[], panel: RenderedPanel, style: SceneStyl
   const summaryLineY = gridBottom + 42;
   elements.push(line(72, summaryLineY, 936, 0, style.ink));
   elements.push(
-    text("SUMMARY", 72, summaryLineY + 24, 180, 15, style.accent, {
+    text("SUMMARY", 72, summaryLineY + 24, 180, 15, style.accentText, {
       family: style.labelFamily,
       bold: true,
     })
@@ -841,13 +854,13 @@ function contents(elements: SceneElement[], panel: RenderedPanel, style: SceneSt
   copyItems(panel).slice(0, 7).forEach((item, index) => {
     const y = 400 + index * 78;
     elements.push(line(72, y, 480, 0, style.ink, index === 0 ? 2 : 1));
-    elements.push(text(String(index + 1).padStart(2, "0"), 72, y + 18, 45, 18, style.accent, { bold: true }));
+    elements.push(text(String(index + 1).padStart(2, "0"), 72, y + 18, 45, 18, style.accentText, { bold: true }));
     elements.push(text(item.title, 130, y + 15, 405, 20, style.ink, { bold: true }));
   });
   elements.push(rect(610, 320, 398, 590, style.ink, "transparent", 80));
   elements.push(ellipse(730, 420, 360, 360, "transparent", "#FFFFFF"));
   elements.push(ellipse(660, 680, 180, 180, style.accent, style.accent));
-  elements.push(text(panel.plan?.definitionCard?.term ?? "READ", 650, 835, 300, 30, "#FFFFFF", { bold: true }));
+  elements.push(text(panel.plan?.definitionCard?.term ?? "READ", 650, 835, 300, 30, style.rule ? readableInk(style.ink) : "#FFFFFF", { bold: true }));
 }
 
 function essay(elements: SceneElement[], panel: RenderedPanel, style: SceneStyle) {
@@ -938,13 +951,54 @@ function essay(elements: SceneElement[], panel: RenderedPanel, style: SceneStyle
 function footer(elements: SceneElement[], input: SceneInput, style: SceneStyle) {
   elements.push(line(72, 1015, 936, 0, style.ink, 2));
   elements.push(text(sourceLabel(input.explainer.url), 72, 1030, 330, 15, style.ink, { maxLines: 1 }));
-  elements.push(text(`${String(input.panelIndex).padStart(2, "0")} / ${String(input.totalPanels).padStart(2, "0")}`, 470, 1030, 140, 15, style.accent, { align: "center", bold: true }));
+  elements.push(text(`${String(input.panelIndex).padStart(2, "0")} / ${String(input.totalPanels).padStart(2, "0")}`, 470, 1030, 140, 15, style.accentText, { align: "center", bold: true }));
   elements.push(text("readopp", 820, 1030, 188, 15, style.ink, { align: "right", bold: true }));
+}
+
+function diagramElement(shape: DiagramShape): SceneElement {
+  if ("points" in shape) {
+    const [[x, y]] = shape.points;
+    const xs = shape.points.map(point => point[0]);
+    const ys = shape.points.map(point => point[1]);
+    return {
+      ...line(x, y, Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), shape.color, shape.weight),
+      type: shape.type, points: shape.points.map(([px, py]) => [px - x, py - y]),
+      endArrowhead: shape.type === "arrow" ? "triangle" : null,
+      roundness: shape.curved ? { type: 2 } : null,
+    };
+  }
+  const { x, y, w, h } = shape;
+  if (shape.type === "text") {
+    return {
+      ...text(shape.original, x, y, w, shape.size, shape.color, {
+        align: shape.align, bold: shape.bold, lineHeight: LINE_HEIGHT,
+      }),
+      text: shape.lines.join("\n"), height: h,
+    };
+  }
+  if (shape.type === "circle") return ellipse(x, y, w, h, shape.fill, "transparent");
+  return {
+    ...rect(x, y, w, h, shape.fill, shape.stroke),
+    roundness: shape.radius ? { type: 3, value: shape.radius } : null,
+    strokeWidth: shape.weight,
+  };
 }
 
 /** Build a suggested-layout panel entirely from native, editable elements. */
 export function createEditableTemplateScene(input: SceneInput): Record<string, unknown> {
   elementSequence = 0;
+  const colors = storyColors(input.explainer, input.template);
+  const diagram = diagramFor(input.template);
+  if (diagram) {
+    const shapes = colorDiagramShapes({ ...input.panel, storyColors: colors }, input.template, 1080, 1080, {
+      source: sourceLabel(input.explainer.url),
+      page: `${input.panelIndex} / ${input.totalPanels}  ·  readopp`,
+    });
+    return {
+      type: "excalidraw", version: 2, source: "readopp-template", readoppLayout: "architecture",
+      elements: shapes.map(diagramElement), appState: { viewBackgroundColor: colors?.background ?? diagramPaper(diagram.palette) }, files: {},
+    };
+  }
   const style = styleFor(input);
   const sequencePanels = input.explainer.panels.map((candidate, index) =>
     index === input.panelIndex - 1 ? input.panel : candidate
@@ -955,7 +1009,8 @@ export function createEditableTemplateScene(input: SceneInput): Record<string, u
     input.panel,
     input.template
   );
-  const elements: SceneElement[] = [rect(0, 0, 1080, 1080, style.paper)];
+  const background = colors?.background ?? style.paper;
+  const elements: SceneElement[] = [rect(0, 0, 1080, 1080, background)];
   identityDecoration(elements, style);
 
   if (layout === "cover") cover(elements, input.panel, style);
@@ -976,7 +1031,7 @@ export function createEditableTemplateScene(input: SceneInput): Record<string, u
     source: "readopp-template",
     readoppLayout: layout,
     elements,
-    appState: { viewBackgroundColor: style.paper },
+    appState: { viewBackgroundColor: background },
     files: {},
   };
 }

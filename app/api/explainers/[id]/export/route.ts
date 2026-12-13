@@ -1,3 +1,4 @@
+import { templateColors } from "@/lib/templates/templateColors";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -12,7 +13,7 @@ import { DEFAULT_TEMPLATE_ID, getTemplate } from "@/lib/templates/registry";
 import type { BrandKit, Explainer } from "@/lib/shared/schemas";
 import { canUseTemplate, currentEntitlement, proRequired } from "@/lib/entitlements";
 import { trackProductEvent } from "@/lib/analytics";
-import { renderPanelWithCanvasOverride } from "@/lib/templates/canvasOverride";
+import { canvasBackground, isCanvasOverride, renderPanelWithCanvasOverride } from "@/lib/templates/canvasOverride";
 
 /**
  * Cache-buster token — bumps whenever a panel, the brand kit, OR the
@@ -94,6 +95,11 @@ export async function POST(
   // default template if the explainer's id isn't recognised or there's
   // no implementation yet.
   const template = getTemplate(explainer.template);
+  const omitBackground = templateColors(template, explainer, brand).background === "transparent";
+  const panelIsClear = (panel: Explainer["panels"][number]) => isCanvasOverride(panel.content)
+    ? canvasBackground(panel.content, template) === "transparent"
+    : omitBackground;
+  const version = versionTag(explainer, brand) + (omitBackground ? ":transparent" : "");
 
   // Single browser instance for the whole request. On Vercel the sandbox
   // can recycle Chromium between awaits (e.g. during a storage upload),
@@ -123,7 +129,8 @@ export async function POST(
       const result = await htmlToPng({
         html,
         format,
-        cacheKeyParts: [explainer.id, panelId, format, versionTag(explainer, brand)],
+        cacheKeyParts: [explainer.id, panelId, format, version],
+        omitBackground: panelIsClear(panel),
         browser,
       });
       void trackProductEvent({ name: "image_exported", properties: { format, scope: "panel", plan: entitlement.plan, template: explainer.template ?? DEFAULT_TEMPLATE_ID } });
@@ -163,12 +170,13 @@ export async function POST(
     const page = await ctx.newPage();
     const renders: PanelRender[] = [];
     try {
-      const renderOne = async (html: string, cacheKeyParts: string[]) => {
+      const renderOne = async (html: string, cacheKeyParts: string[], clear = omitBackground) => {
         await page.setContent(html, { waitUntil: "load" });
         await page.waitForLoadState("networkidle").catch(() => {});
         const buffer = Buffer.from(
           await page.screenshot({
             type: "png",
+            omitBackground: clear,
             clip: { x: 0, y: 0, width: dims.w, height: dims.h },
           })
         );
@@ -192,8 +200,8 @@ export async function POST(
           explainer.id,
           panel.sectionId,
           format,
-          versionTag(explainer, brand),
-        ]);
+          version,
+        ], panelIsClear(panel));
       }
 
       const attrHtml = await template.renderAttribution({
@@ -205,7 +213,7 @@ export async function POST(
         explainer.id,
         "__attribution__",
         format,
-        versionTag(explainer, brand),
+        version,
       ]);
     } finally {
       await page.close().catch(() => {});
@@ -259,7 +267,7 @@ export async function POST(
     const zip = await bundleAsZip({
       buffers,
       entryNames,
-      cacheKeyParts: [explainer.id, format, versionTag(explainer, brand)],
+      cacheKeyParts: [explainer.id, format, version],
       baseName: `readopp-${slug(explainer.title || explainer.id)}-${format}`,
     });
     void trackProductEvent({ name: "image_exported", properties: { format, scope: "carousel", plan: entitlement.plan, template: explainer.template ?? DEFAULT_TEMPLATE_ID, panelCount: explainer.panels.length } });
