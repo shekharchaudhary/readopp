@@ -5,6 +5,7 @@ import { TemplateIdSchema } from "@/lib/shared/schemas";
 import { getBrandKit, getExplainer, getExplainerOwner } from "@/lib/store";
 import { getTemplate } from "@/lib/templates/registry";
 import { renderPanelWithCanvasOverride } from "@/lib/templates/canvasOverride";
+import { allCanvas, designCopy } from "@/lib/templates/designCopy";
 import {
   panelLayoutCompatibility,
   PANEL_LAYOUT_IDS,
@@ -77,6 +78,11 @@ export async function GET(
   const template = getTemplate(
     parsedTemplate?.success ? parsedTemplate.data : explainer.template
   );
+  // Explicit template previews may show a new design. Ordinary panel reads
+  // (including the library cover) must continue to show the saved canvas.
+  if (parsedTemplate?.success && allCanvas(explainer)) {
+    explainer = designCopy(explainer, template.id, draft ? explainer.panels[0].storyColors : undefined);
+  }
   const storedPanel = explainer.panels[panelIndex];
   let panel = storedPanel;
   if (requestedLayout) {

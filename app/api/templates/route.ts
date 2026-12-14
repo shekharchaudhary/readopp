@@ -45,12 +45,9 @@ export async function GET(req: Request) {
       ).slice(0, 3)
     : [];
   const recommendedById = new Map(recommendations.map((r, index) => [r.id, { ...r, rank: index + 1 }]));
-  const previewPanel =
-    explainer?.panels.find((panel) => !isCanvasOverride(panel.content)) ??
-    explainer?.panels[0];
-  const diagramPanel = explainer?.panels.find(panel =>
-    !isCanvasOverride(panel.content) && panelItems(panel).length >= 2
-  );
+  const managed = explainer?.panels.filter(panel => !isCanvasOverride(panel.content)) ?? [];
+  const candidates = managed.length ? managed : explainer?.panels ?? [];
+  const diagramPanel = candidates.find(panel => panelItems(panel).length >= 2);
   const templates = listAllTemplateIds().map((id) => {
     const available = templateExists(id);
     // getTemplate falls back to the default for missing ids, so for the
@@ -74,13 +71,8 @@ export async function GET(req: Request) {
   return NextResponse.json({
     templates,
     entitlement,
-    // A canvas override is intentionally identity-independent. Previewing it
-    // in every card would make distinct template choices look identical, so
-    // demonstrate the direction with the first panel that can actually adopt
-    // it. Fall back only when every panel has been custom-designed.
-    previewSectionId: previewPanel?.sectionId ?? null,
-    customPanelCount:
-      explainer?.panels.filter((panel) => isCanvasOverride(panel.content)).length ?? 0,
+    previewSectionId: candidates[0]?.sectionId ?? null,
+    customPanelCount: (explainer?.panels.length ?? 0) - managed.length,
   });
 }
 

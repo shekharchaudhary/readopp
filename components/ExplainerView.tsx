@@ -282,15 +282,16 @@ export function ExplainerView({
             <div>
               <p className="text-sm font-semibold text-ink">Make it yours</p>
               <p className="mt-1 text-xs leading-5 text-ink-muted">
-                {managed.length ? "Choose a template and story colors, then fine-tune individual panels." : "These panels use custom canvas artwork. Edit their colors in the canvas."}
+                {managed.length ? "Choose a template and story colors, then fine-tune individual panels." : "Choose a design to create a new copy, or edit the original artwork in the canvas."}
               </p>
             </div>
             <div className="flex w-full flex-wrap items-center gap-2">
               <TemplatePicker
                 explainerId={explainer.id}
                 current={activeTemplate}
-                colors={storyColors(explainer, activeTemplate)}
-                panels={managed}
+                colors={managed.length ? storyColors(explainer, activeTemplate) : undefined}
+                panels={managed.length ? managed : explainer.panels}
+                copyVersion={managed.length ? undefined : explainer.updatedAt ?? explainer.createdAt}
                 onChange={(_, preview, saved) => {
                   setDefaults(preview);
                   acceptSave(saved);

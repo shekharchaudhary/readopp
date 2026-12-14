@@ -54,9 +54,9 @@ export type PreviewPanel = { sectionId: string; heading: string };
 const button = "min-h-10 rounded-full border border-paper-line bg-surface px-4 text-xs font-semibold text-ink transition hover:border-ink-muted disabled:opacity-50";
 const primary = "min-h-10 rounded-full bg-ink px-4 text-xs font-semibold text-paper transition hover:opacity-90 disabled:opacity-50";
 
-export function DesignComparison({ pair, change, panels, options, explainerId, current, onPick, busy }: {
+export function DesignComparison({ pair, change, panels, options, explainerId, current, onPick, busy, copyOnly }: {
   pair: Pair; change: (pair: Pair) => void; panels: PreviewPanel[]; options: TemplateOption[];
-  explainerId: string; current: TemplateId; busy: boolean;
+  explainerId: string; current: TemplateId; busy: boolean; copyOnly: boolean;
   onPick: (id: TemplateId, colors?: StoryColors) => void;
 }) {
   const [index, setIndex] = useState(0);
@@ -72,7 +72,7 @@ export function DesignComparison({ pair, change, panels, options, explainerId, c
         {pair.map(({ id, colors, name }, side) => {
           const opt = options.find(o => o.id === id);
           if (!opt) return <p key={side} role="status">This template is unavailable.</p>;
-          const applied = current === id && !colors;
+          const applied = !copyOnly && current === id && !colors;
           const draft = colors && JSON.stringify(colors);
           return (
             <div key={side} className="min-w-0 space-y-3">
@@ -91,7 +91,7 @@ export function DesignComparison({ pair, change, panels, options, explainerId, c
                 sectionId={panel.sectionId} templateId={id} cacheKey={id} draftColors={draft} previewTemplate />
               <button type="button" className={"w-full " + (applied ? button : primary)}
                 disabled={busy || applied || opt.locked} onClick={() => onPick(id, colors)}>
-                {applied ? "Current design" : opt.locked ? "Pro template" : "Apply design"}
+                {applied ? "Current design" : opt.locked ? "Pro template" : copyOnly ? "Save a copy" : "Apply design"}
               </button>
             </div>
           );
