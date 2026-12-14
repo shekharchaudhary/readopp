@@ -94,6 +94,7 @@ export async function htmlToPng(input: {
   format: ExportFormat;
   cacheKeyParts: string[];
   browser?: Browser;
+  deviceScaleFactor?: number;
   omitBackground?: boolean;
 }): Promise<ScreenshotResult> {
   const rendered = await renderHtmlToPng(input);

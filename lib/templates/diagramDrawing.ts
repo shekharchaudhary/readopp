@@ -7,8 +7,10 @@ export const LINE_HEIGHT = 1.19;
 export type Point = [number, number];
 export type Bounds = { x: number; y: number; w: number; h: number };
 export type DiagramShape =
+  | (Bounds & { type: "image"; fileId: string; dataURL: string; opacity: number;
+      crop: { x: number; y: number; width: number; height: number; naturalWidth: number; naturalHeight: number } })
   | (Bounds & { type: "box" | "circle"; fill: string; stroke: string; radius: number; weight: number })
-  | (Bounds & { type: "text"; family?: 2 | 3 | 4; original: string; lines: string[]; size: number; bold: boolean; color: string; align: "center" | "left" | "right" })
+  | (Bounds & { type: "text"; family?: 2 | 3 | 4 | 5; original: string; lines: string[]; size: number; bold: boolean; color: string; align: "center" | "left" | "right" })
   | { type: "arrow" | "line"; points: Point[]; color: string; weight: number; curved: boolean };
 
 export function inset(b: Bounds, x: number, y = x): Bounds {
@@ -32,11 +34,11 @@ export class DiagramDrawing {
   }
 
   label(original: string, bounds: Bounds, maxSize: number, options: {
-    widthScale?: number; family?: 2 | 3 | 4; bold?: boolean; align?: "left" | "center" | "right"; color?: string;
+    widthScale?: number; family?: 2 | 3 | 4 | 5; bold?: boolean; align?: "left" | "center" | "right"; color?: string;
   } = {}) {
     if (!original.trim()) return;
     const { family, bold = false, align = "center", color = this.ink } = options;
-    const widthFactor = family === 3 ? .97 : family === 4 ? (bold ? .77 : .87) : bold ? .91 : .96;
+    const widthFactor = family === 5 ? .76 : family === 3 ? .97 : family === 4 ? (bold ? .77 : .87) : bold ? .91 : .96;
     const { lines, size } = fitText(original, {
       family: family === 3 ? "mono" : family === 4 ? "serif" : "sans",
       width: bounds.w * widthFactor * (options.widthScale ?? 1),
@@ -73,6 +75,10 @@ function connector(shape: Extract<DiagramShape, { points: Point[] }>): string {
 export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number, heading?: string): string {
   const body = shapes.map(shape => {
     if ("points" in shape) return connector(shape);
+    if (shape.type === "image") {
+      const { x, y, w, h, crop, dataURL, opacity } = shape;
+      return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${crop.x} ${crop.y} ${crop.width} ${crop.height}" overflow="hidden" opacity="${opacity}"><image width="${crop.naturalWidth}" height="${crop.naturalHeight}" href="${dataURL}"/></svg>`;
+    }
     if (shape.type === "text") {
       const anchor = shape.align === "center" ? "middle" : shape.align === "right" ? "end" : "start";
       const x = shape.x + (anchor === "middle" ? shape.w / 2 : anchor === "end" ? shape.w : 0);
@@ -80,7 +86,8 @@ export function colorDiagramSvg(shapes: DiagramShape[], w: number, h: number, he
         const baseline = shape.y + shape.size * (.94 + i * LINE_HEIGHT);
         return `<tspan x="${x}" y="${baseline}">${escapeXml(line)}</tspan>`;
       }).join("");
-      const font = shape.family === 3 ? ' font-family="Menlo, Consolas, monospace"'
+      const font = shape.family === 5 ? ' font-family="Excalifont, cursive"'
+        : shape.family === 3 ? ' font-family="Menlo, Consolas, monospace"'
         : shape.family === 4 ? ' font-family="Georgia, serif"' : "";
       return `<text${font} text-anchor="${anchor}" font-size="${shape.size}" font-weight="${shape.bold ? 700 : 400}" fill="${shape.color}">${lines}</text>`;
     }

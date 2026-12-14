@@ -11,11 +11,10 @@ import {
   type JobError,
   type JobStatus,
   type EditorialBrief,
-  type CleanArticle,
-  type Comprehension,
   type VoiceProfileId,
   type TokenUsage,
 } from "./shared/schemas";
+import { designCacheKey, type SocialTemplate } from "./shared/socialTemplates";
 import type { StreamEvent, StreamEventInput } from "./events";
 import { getAdminSupabase, getServerSupabase } from "./supabase/server";
 import { sanitizePanelContent } from "./render/contentSafety";
@@ -82,7 +81,7 @@ function rowToJob(row: JobRow): Job & { userId: string } {
     explainerId: row.explainer_id ?? undefined,
     explainer: (row.explainer as Explainer | null) ?? undefined,
     editorialBrief: (row.editorial_brief as EditorialBrief | null) ?? undefined,
-    pipelineState: (row.pipeline_state as { article: CleanArticle; comprehension: Comprehension } | null) ?? undefined,
+    pipelineState: (row.pipeline_state as Job["pipelineState"] | null) ?? undefined,
     briefApproved: row.brief_approved ?? false,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -96,6 +95,7 @@ export async function createJob(input: {
   userId: string;
   /** Deck-level visual style; defaults to editorial. */
   style?: BrandStyle;
+  socialTemplate?: SocialTemplate;
   publishingGoal?: PublishingGoal;
   voiceProfileId?: VoiceProfileId;
   /** Optional explicit cache key (e.g. file-hash for PDF uploads). Defaults to url+audience+style hash. */
@@ -113,8 +113,9 @@ export async function createJob(input: {
     publishing_goal: publishingGoal,
     voice_profile_id: voiceProfileId,
     status: "queued",
+    ...(input.socialTemplate && { pipeline_state: { socialTemplate: input.socialTemplate } }),
     cache_key:
-      input.cacheKey ?? cacheKeyFor(input.url, input.audienceLevel, style, publishingGoal, voiceProfileId),
+      input.cacheKey ?? designCacheKey(cacheKeyFor(input.url, input.audienceLevel, style, publishingGoal, voiceProfileId), input.socialTemplate),
     progress: [],
     usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
   } as unknown as never;
@@ -429,7 +430,8 @@ export async function insertDesignCopy(story: Explainer, userId: string) {
  */
 export async function findCachedExplainer(
   userId: string,
-  cacheKey: string
+  cacheKey: string,
+  socialTemplate?: SocialTemplate
 ): Promise<Explainer | undefined> {
   const admin = getAdminSupabase();
   const { data, error } = await admin
@@ -442,7 +444,9 @@ export async function findCachedExplainer(
     .maybeSingle();
   if (error || !data) return undefined;
   try {
-    return rowToExplainer(data as ExplainerRow);
+    const story = rowToExplainer(data as ExplainerRow);
+    // The owner may have switched designs after generation. Preserve that story.
+    return socialTemplate && story.template !== socialTemplate ? undefined : story;
   } catch {
     return undefined;
   }

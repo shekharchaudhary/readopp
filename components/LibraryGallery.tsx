@@ -177,13 +177,14 @@ function LibraryCard({ item, index, onDelete }: { item: LibraryItem; index: numb
 }
 
 function LibraryCover({ preview }: { preview: NonNullable<LibraryItem["preview"]> }) {
+  const { w, h } = EXPORT_DIMENSIONS[preview.format ?? "square"];
   const container = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const node = container.current!;
     const resize = new ResizeObserver(([entry]) => {
-      setScale(entry.contentRect.width / EXPORT_DIMENSIONS.square.w);
+      setScale(entry.contentRect.width / h);
     });
     const visibility = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
@@ -194,7 +195,7 @@ function LibraryCover({ preview }: { preview: NonNullable<LibraryItem["preview"]
     resize.observe(node);
     visibility.observe(node);
     return () => { resize.disconnect(); visibility.disconnect(); };
-  }, []);
+  }, [h]);
 
   return (
     <div aria-hidden ref={container} className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -207,7 +208,7 @@ function LibraryCover({ preview }: { preview: NonNullable<LibraryItem["preview"]
           srcDoc={preview.srcDoc}
           src={preview.src}
           className="color-preview-grid block origin-top-left border-0"
-          style={{ width: EXPORT_DIMENSIONS.square.w, height: EXPORT_DIMENSIONS.square.h, transform: `scale(${scale})` }}
+          style={{ width: w, height: h, marginLeft: (h - w) * scale / 2, transform: `scale(${scale})` }}
         />
       )}
     </div>

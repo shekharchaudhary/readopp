@@ -6,6 +6,8 @@ import { DEFAULT_TEMPLATE_ID } from "./default";
 import { auroraGlassTemplate } from "./aurora-glass";
 import { adaptiveEditorialTemplate } from "./adaptive-editorial";
 import { bentoGridTemplate } from "./bento-grid";
+import { posterTemplates } from "./posters";
+import { instagramCarousel, tiktokStory } from "./social";
 import { boardingPassTemplate } from "./boarding-pass";
 import { editorialBroadsheetTemplate } from "./editorial-broadsheet";
 import { editorialBrutalistTemplate } from "./editorial-brutalist";
@@ -36,6 +38,9 @@ import { terminalBrutalistTemplate } from "./terminal-brutalist";
  */
 const TEMPLATES: Record<TemplateId, TemplateDef | undefined> = {
   ...colorDiagramTemplates,
+  ...posterTemplates,
+  "instagram-carousel": instagramCarousel,
+  "tiktok-story": tiktokStory,
   // Default
   tachyon: tachyonTemplate,
   // Editorial

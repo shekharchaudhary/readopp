@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExportSheet } from "@/components/ExportSheet";
 import { PanelStream } from "@/components/PanelStream";
-import { isCanvasOverride } from "@/lib/templates/canvasOverride";
+import { isCanvasOverride } from "@/lib/shared/canvasFlags";
 import { storyColors } from "@/lib/shared/storyColors";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -251,6 +251,7 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
 
       {scene.explainer && (
         <ExportSheet
+          template={templateOverride ?? scene.explainer.template}
           open={exportOpen}
           onClose={() => setExportOpen(false)}
           explainerId={scene.explainer.id}

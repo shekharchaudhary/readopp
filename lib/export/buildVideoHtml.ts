@@ -5,21 +5,8 @@ import { sourceLabel } from "../shared/source";
 import type { TemplateDef } from "../templates/types";
 import { renderPanelWithCanvasOverride } from "../templates/canvasOverride";
 
-/** Per-format dimensions and typography for video output. */
-export type VideoFormat = "vertical" | "square";
-export type VideoPreset = "native" | "cinematic";
-
-export const VIDEO_DIMENSIONS: Record<
-  VideoFormat,
-  { w: number; h: number; label: string }
-> = {
-  vertical: { w: 1080, h: 1920, label: "LinkedIn / Reels / Shorts" },
-  square: { w: 1080, h: 1080, label: "LinkedIn / Instagram feed" },
-};
-
-export function isVideoFormat(s: string): s is VideoFormat {
-  return s === "vertical" || s === "square";
-}
+import { VIDEO_DIMENSIONS, type VideoFormat, type VideoPreset } from "./dimensions";
+export { VIDEO_DIMENSIONS, isVideoFormat, type VideoFormat, type VideoPreset } from "./dimensions";
 
 // Max panels in a video. More than this becomes too long for short-form feeds.
 const MAX_PANELS = 6;
@@ -122,7 +109,7 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
   const shareUrl = `${siteUrl()}/e/${explainer.id}`;
   const qr = await qrSvg(shareUrl, L.qrSize);
   const { hook, cta, ctaEyebrow } = videoCopy(explainer);
-  const showCaptions = preset === "native";
+  const showCaptions = preset === "native" && template.category !== "Social";
 
   // Theme the intro/outro chrome from the template's identity so the video
   // reads as one piece, even though those scenes are video-specific.
@@ -263,7 +250,7 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
     display: block; width: ${dims.w}px; height: ${dims.h}px;
     border: 0; pointer-events: none; background: ${BG};
   }
-  .scene-count { position: absolute; z-index: 6; top: ${format === "vertical" ? 58 : 42}px; right: ${format === "vertical" ? 54 : 42}px; padding: 10px 16px; border-radius: 999px; background: rgba(10,10,10,.72); color: white; font: 600 ${L.metaSize}px/1 ${FONT}; letter-spacing: .08em; backdrop-filter: blur(12px); }
+  .scene-count { ${template.category === "Social" ? "display:none;" : ""} position: absolute; z-index: 6; top: ${format === "vertical" ? 58 : 42}px; right: ${format === "vertical" ? 54 : 42}px; padding: 10px 16px; border-radius: 999px; background: rgba(10,10,10,.72); color: white; font: 600 ${L.metaSize}px/1 ${FONT}; letter-spacing: .08em; backdrop-filter: blur(12px); }
   .scene-caption { position: absolute; z-index: 5; left: ${L.padding}px; right: ${L.padding}px; bottom: ${format === "vertical" ? 82 : 54}px; padding: 24px 28px; border-radius: 20px; background: rgba(10,10,10,.82); color: white; font: 600 ${L.captionSize}px/1.25 ${FONT}; letter-spacing: -.01em; box-shadow: 0 12px 40px rgba(0,0,0,.22); backdrop-filter: blur(16px); }
 
   @keyframes rise {

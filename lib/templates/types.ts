@@ -45,6 +45,7 @@ export interface TemplateDef {
   name: string;
   /** Short bucket label used to group cards in the gallery. */
   category:
+    | "Social"
     | "Editorial"
     | "Reader"
     | "Diagrams"

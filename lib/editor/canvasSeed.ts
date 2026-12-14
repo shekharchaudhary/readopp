@@ -1,5 +1,6 @@
+import { SOCIAL_TEMPLATES } from "../shared/socialTemplates";
 import type { RenderedPanel, TemplateId } from "../shared/schemas";
-import { isCanvasOverride } from "../templates/canvasOverride";
+import { isCanvasOverride } from "../shared/canvasFlags";
 
 /** Whether the canvas must be seeded from the rendered template, not raw SVG. */
 export function usesRenderedTemplateSeed(
@@ -16,6 +17,7 @@ export function usesRenderedTemplateSeed(
 // These identities now seed their own editable elements. Older generated
 // scenes used the generic panel layout. Authored overrides bypass this seed.
 const publicationTemplates = new Set<TemplateId>([
+  ...SOCIAL_TEMPLATES,
   "terminal-brutalist", "engineering-spec", "notebook-cell",
   "index-card", "highlighter-reader", "editorial-brutalist",
   "magazine-cover", "kindle-highlight", "boarding-pass",

@@ -118,9 +118,11 @@ async function main() {
     for (const format of ["square", "vertical", "landscape"] as const) {
       const args = { ...input(custom), format };
       const html = await renderPanelWithCanvasOverride(template, args);
-      if (format === "square") {
+      if (format === (id.startsWith("tiktok-") ? "vertical" : "square")) {
         const preview = await renderLibraryCover(custom, null);
-        assert.equal(preview?.srcDoc, html, id + " library cover should match the saved first panel");
+        assert.equal(preview?.format, format);
+        if (Buffer.byteLength(html) > 48 * 1024) assert.ok(preview?.src?.includes("?format=" + format));
+        else assert.equal(preview?.srcDoc, html, id + " library cover should match the saved first panel");
       }
       const source = await template.renderAttribution(args);
       if (template.drawPanel) {

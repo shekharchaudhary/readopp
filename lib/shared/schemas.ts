@@ -1,3 +1,4 @@
+import { SOCIAL_TEMPLATES } from "./socialTemplates";
 import { COLOR_DIAGRAM_IDS } from "./diagramPalettes";
 import { StoryColorsSchema } from "./storyColors";
 import { z } from "zod";
@@ -901,6 +902,7 @@ export type SocialPack = z.infer<typeof SocialPackSchema>;
  * "tachyon" is the original Readopp look — the default for everything
  * created before the template picker shipped.
  */
+export const SocialTemplateSchema = z.enum(SOCIAL_TEMPLATES);
 export const TemplateIdSchema = z.enum([
   // Default
   "tachyon",
@@ -935,6 +937,7 @@ export const TemplateIdSchema = z.enum([
   "modern-technical",
   "data-story",
   "bold-social",
+  ...SOCIAL_TEMPLATES,
 ]);
 export type TemplateId = z.infer<typeof TemplateIdSchema>;
 
@@ -1039,8 +1042,10 @@ export const JobSchema = z.object({
   error: JobErrorSchema.optional(),
   editorialBrief: EditorialBriefSchema.optional(),
   pipelineState: z.object({
-    article: CleanArticleSchema,
-    comprehension: ComprehensionSchema,
+    socialTemplate: SocialTemplateSchema.optional(),
+    // Source data arrives at the brief checkpoint, after the initial request.
+    article: CleanArticleSchema.optional(),
+    comprehension: ComprehensionSchema.optional(),
   }).optional(),
   briefApproved: z.boolean().default(false),
   progress: z
@@ -1055,6 +1060,7 @@ export type Job = z.infer<typeof JobSchema>;
 // ---------- Request schemas ----------
 
 export const CreateJobRequestSchema = z.object({
+  socialTemplate: SocialTemplateSchema.optional(),
   url: z.string().url(),
   audienceLevel: AudienceLevelSchema.default("general"),
   style: BrandStyleSchema.default("editorial"),

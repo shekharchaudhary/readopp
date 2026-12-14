@@ -101,7 +101,7 @@ export async function runJob(jobId: string): Promise<void> {
     await failJob(jobId, { reason: "unknown", message: "Job has no owner." });
     return;
   }
-  const cached = await findCachedExplainer(job.userId, job.cacheKey);
+  const cached = await findCachedExplainer(job.userId, job.cacheKey, job.pipelineState?.socialTemplate);
   if (cached) {
     await completeJob(jobId, cached);
     await emitEvent(jobId, {
@@ -116,7 +116,7 @@ export async function runJob(jobId: string): Promise<void> {
     let comprehension: Comprehension;
     let pendingPdf: ReturnType<typeof drainPendingPdf> = null;
 
-    if (job.briefApproved && job.pipelineState) {
+    if (job.briefApproved && job.pipelineState?.article && job.pipelineState.comprehension) {
       // Durable resume: approval starts a fresh runner invocation, but source
       // extraction and comprehension are restored from Postgres.
       article = job.pipelineState.article;
@@ -201,7 +201,7 @@ export async function runJob(jobId: string): Promise<void> {
       await updateJob(jobId, {
         status: "awaiting_approval",
         editorialBrief: brief,
-        pipelineState: { article, comprehension },
+        pipelineState: { ...job.pipelineState, article, comprehension },
         briefApproved: false,
       });
       await emitEvent(jobId, {
@@ -383,6 +383,7 @@ export async function runJob(jobId: string): Promise<void> {
       explainer: assembledExplainer,
       comprehension,
       requestedStyle: job.style,
+      socialTemplate: job.pipelineState?.socialTemplate,
     });
     const baseExplainer: Explainer = {
       ...assembledExplainer,

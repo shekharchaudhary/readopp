@@ -1,3 +1,4 @@
+import { preferredFormat } from "../shared/socialTemplates";
 import { storyColors, readableInk } from "../shared/storyColors";
 import { templateColors } from "../templates/templateColors";
 import { colorDiagramShapes } from "../templates/color-diagrams";
@@ -968,6 +969,10 @@ function diagramElement(shape: DiagramShape): SceneElement {
     };
   }
   const { x, y, w, h } = shape;
+  if (shape.type === "image") {
+    return base("image", x, y, w, h, { fileId: shape.fileId, crop: shape.crop, opacity: Math.round(shape.opacity * 100),
+      locked: true, status: "saved", scale: [1, 1] });
+  }
   if (shape.type === "text") {
     return {
       ...text(shape.original, x, y, w, shape.size, shape.color, {
@@ -1001,11 +1006,16 @@ export function createEditableTemplateScene(input: SceneInput): Record<string, u
   }
   const template = getTemplate(input.template);
   if (template.drawPanel) {
-    const shapes = template.drawPanel({ ...input, format: "square" });
+    const format = preferredFormat(template.id);
+    const shapes = template.drawPanel({ ...input, format });
     return {
       type: "excalidraw", version: 2, source: "readopp-template",
+      readoppFormat: format,
       elements: shapes.map(diagramElement),
-      appState: { viewBackgroundColor: colors?.background ?? template.preview.background }, files: {},
+      appState: { viewBackgroundColor: colors?.background ?? template.preview.background },
+      files: Object.fromEntries(shapes.flatMap(shape => shape.type === "image" ? [[shape.fileId, {
+        id: shape.fileId, mimeType: "image/webp", dataURL: shape.dataURL, created: Date.now(),
+      }]] : [])),
     };
   }
   const style = styleFor(input);

@@ -462,3 +462,51 @@ body:has(.print-dialog[open]) { overflow: hidden; }
   .demo-nav > span { font-size: 0; }
   .demo-nav > span::after { content: "Sample"; font-size: 12px; }
 }
+
+/* Match the selector to the composer width in both hero columns. */
+.story-format { container-type: inline-size; display: flex; align-items: center; gap: 1rem; }
+.story-format-options {
+  display: grid;
+  flex: 1;
+  grid-template-columns: .74fr 1.32fr 1.1fr;
+  gap: 3px;
+  padding: 3px;
+  background: rgb(var(--c-ink) / .05);
+  border-radius: 12px;
+}
+.story-format-options button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: .78rem;
+  font-weight: 550;
+  color: rgb(var(--c-ink-soft));
+  transition: background-color .18s, border-color .18s;
+}
+.story-format-options button:enabled:hover { background: rgb(var(--c-ink) / .05); }
+.story-format-options button[aria-pressed=true] {
+  background: rgb(var(--c-surface));
+  color: rgb(var(--c-ink));
+  border-color: var(--leaf);
+  box-shadow: 0 1px 3px #0001;
+}
+.story-format-options button:focus-visible { outline: 2px solid var(--leaf); }
+.story-format-options button:disabled { opacity: .6; }
+.story-format-options svg { color: var(--leaf); }
+.story-format-options button[data-format="instagram-carousel"] svg { color: #cf3975; }
+.dark .story-format-options button[data-format="instagram-carousel"] svg { color: #ff81b2; }
+.story-format-options button[data-format="tiktok-story"] svg {
+  color: rgb(var(--c-ink));
+  filter: drop-shadow(-1px -1px #36d7cb) drop-shadow(1px 1px #ff567d);
+}
+.format-ratio { font-size: .68rem; font-weight: 400; color: rgb(var(--c-ink-muted)); }
+@container (max-width: 485px) { .story-format > span { display: none; } }
+@container (max-width: 383px) { .format-ratio { display: none; } }
+@container (max-width: 300px) {
+  .story-format-options button { font-size: 11px; gap: 3px; min-height: 40px; }
+  .story-format-options svg { width: 14px; }
+}

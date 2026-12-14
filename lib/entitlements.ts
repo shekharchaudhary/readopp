@@ -1,3 +1,4 @@
+import { SOCIAL_TEMPLATES } from "./shared/socialTemplates";
 import { COLOR_DIAGRAM_IDS } from "./shared/diagramPalettes";
 import type { TemplateId } from "./shared/schemas";
 import { getOrCreateUser, getServerSupabase } from "./supabase/server";
@@ -9,7 +10,11 @@ export interface Entitlement { plan: ProductPlan; isAnonymous: boolean; }
 // The strongest social-native system must be available in the core product;
 // visual quality is not an upsell. Legacy starter looks remain accessible for
 // existing explainers and experimentation.
-export const FREE_TEMPLATES = new Set<TemplateId>([...COLOR_DIAGRAM_IDS, "swiss-poster", "adaptive-editorial", "editorial-report", "modern-technical", "data-story", "bold-social", "tachyon", "sticky-notes", "highlighter-reader"]);
+export const FREE_TEMPLATES = new Set<TemplateId>([
+  ...SOCIAL_TEMPLATES, ...COLOR_DIAGRAM_IDS,
+  "swiss-poster", "adaptive-editorial", "editorial-report", "modern-technical",
+  "data-story", "bold-social", "tachyon", "sticky-notes", "highlighter-reader",
+]);
 
 export async function currentEntitlement(): Promise<Entitlement> {
   const { userId, isAnonymous } = await getOrCreateUser();
