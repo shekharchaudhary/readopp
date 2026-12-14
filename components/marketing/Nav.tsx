@@ -46,7 +46,7 @@ export function Nav() {
     <nav
       aria-label="Primary"
       className={
-        "landing-nav sticky top-0 z-40 w-full bg-surface/95 transition-colors " +
+        "landing-nav sticky top-0 z-40 w-full bg-surface/95 motion-safe:transition-colors " +
         (scrolled
           ? "border-b border-paper-line"
           : "border-b border-transparent")
