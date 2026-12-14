@@ -1,0 +1,92 @@
+.sample-page { --green: #42671e; }
+.dark .sample-page { --green: #bfdf86; }
+.sample-label { font-size: 11px; font-weight: 700; color: var(--green); letter-spacing: .14em; text-transform: uppercase; }
+.sample-links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; font-size: 13px; font-weight: 500; }
+.sample-links a { padding: 6px 0; color: rgb(var(--c-ink-soft)); }
+.sample-links a:hover { color: var(--green); text-decoration: underline; text-underline-offset: 4px; }
+.sample-section { margin-bottom: 64px; color: rgb(var(--c-ink)); }
+.sample-section h2 { font-size: clamp(30px, 4vw, 38px); font-weight: 650; letter-spacing: -.053em; line-height: 1.1; margin: 9px 0; }
+.sample-section h2 + p, .sample-caption h3 + p, .sample-detail p { color: rgb(var(--c-ink-soft)); line-height: 1.6; font-size: 14px; }
+.type-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.type-play, .type-edit, .sample-filters button {
+  font-size: 13px; font-weight: 550; border-radius: 60px; border: 1px solid rgb(var(--c-paper-line));
+  padding: 10px 16px; background: rgb(var(--c-surface)); color: rgb(var(--c-ink-soft));
+}
+.type-play, .sample-filters button[aria-pressed=true] {
+  border-color: transparent; background: rgb(var(--c-ink)); color: rgb(var(--c-paper));
+}
+.type-play { display: inline-flex; align-items: center; justify-content: center; gap: 9px; flex: none; min-width: 170px; min-height: 44px; }
+.type-play:disabled { opacity: .6; }
+.type-play:enabled:hover { background: var(--green); }
+.type-paper { border-radius: 20px; background: linear-gradient(#fff3d7 45%, #ffdf9f); overflow: hidden; }
+.type-paper > svg { width: 100%; display: block; user-select: none; }
+.type-sun { cursor: grab; touch-action: none; }
+.type-sun:active { cursor: grabbing; }
+.type-sun:focus-visible { outline: none; }
+.type-sun:focus-visible circle { stroke: #123f32; stroke-width: 3; stroke-dasharray: 6 3; }
+.type-tools { display: flex; align-items: center; gap: 28px; margin-top: 16px; font-size: 13px; font-weight: 500; }
+.type-faces { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.type-faces button {
+  display: grid; justify-items: center; gap: 4px; padding: 8px 0; font-size: 12px;
+  border: 1px solid rgb(var(--c-paper-line)); border-radius: 12px; background: rgb(var(--c-surface));
+}
+.type-faces span { font-size: 26px; line-height: 32px; }
+.type-faces button:hover { border-color: var(--green); }
+.type-faces [aria-pressed=true] {
+  color: var(--green); background: color-mix(in srgb, var(--green) 9%, rgb(var(--c-surface)));
+  border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor;
+}
+.type-tools label { display: flex; align-items: center; gap: 14px; flex: 1; white-space: nowrap; }
+.type-tools input { flex: 1; min-width: 0; width: 100%; height: 40px; cursor: pointer; accent-color: var(--green); }
+.type-tools label span { font-variant-numeric: tabular-nums; color: rgb(var(--c-ink-soft)); }
+#type-editor { margin-top: 16px; }
+#type-editor textarea { resize: vertical; padding: 14px; width: 100%; font-size: 16px; min-height: 100px; background: rgb(var(--c-surface)); border: 1px solid rgb(var(--c-paper-line)); border-radius: 12px; margin-bottom: 6px; }
+.sample-filters { margin: 22px 0; }
+.sample-filters button:hover, .type-edit:hover { border-color: var(--green); }
+.sample-scenes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.sample-story {
+  background: rgb(var(--c-surface)); border-radius: 20px; overflow: hidden; border: 1px solid rgb(var(--c-paper-line));
+  display: flex; flex-direction: column;
+}
+.sample-scene { position: relative; }
+.sample-scene svg { width: 100%; }
+.sample-scene button, .sample-detail button { display: grid; place-items: center; border-radius: 50%; font-weight: 650; height: 38px; width: 38px; }
+.sample-scene button {
+  position: absolute; transform: translate(-50%, -50%); color: var(--scene-ink); font-size: 14px;
+  background: #fff; border: 3px solid #fff; box-shadow: 0 2px 7px #0f241c38;
+}
+.sample-scene button[aria-pressed=true] { background: var(--scene-ink); color: #fff; box-shadow: 0 0 0 6px #ffffff59, 0 2px 8px #142c2633; }
+.sample-scene button:focus-visible { outline-color: #1b1b1b; }
+.sample-caption { padding: 22px; flex: 1; }
+.sample-caption h3 { margin: 7px 0; font-size: 22px; font-weight: 650; letter-spacing: -.045em; line-height: 1.15; }
+.sample-detail { border-top: 1px solid rgb(var(--c-paper-line)); padding: 18px 22px; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.sample-detail strong { font-size: 13px; font-weight: 650; }
+.sample-notes { display: grid; }
+.sample-detail p { grid-area: 1 / 1; margin-top: 5px; font-size: 13px; }
+.sample-detail p[aria-hidden=true] { visibility: hidden; }
+.sample-detail button { background: rgb(var(--c-paper-soft)); font-size: 20px; flex: none; }
+.sample-detail button:hover { background: #cce68a; color: #123f32; }
+@media (prefers-reduced-motion: no-preference) {
+  .sample-detail p[aria-hidden=false] { animation: sample-caption-in .24s ease-out; }
+  @keyframes sample-caption-in { from { opacity: .25; transform: translateY(3px); } }
+}
+@media (min-width: 721px) {
+  .sample-story:only-child { grid-column: 1 / -1; display: grid; grid-template-columns: 51% 1fr; }
+  .sample-story:only-child .sample-scene { grid-row: span 2; align-self: center; }
+}
+@media (max-width: 720px) {
+  .sample-scenes { grid-template-columns: 1fr; }
+  .sample-section { margin-bottom: 48px; }
+  .type-heading { flex-direction: column; align-items: flex-start; margin-bottom: 18px; }
+  .type-faces { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .type-faces button { font-size: 11px; padding-block: 6px; gap: 1px; }
+  .type-tools { gap: 12px; }
+  .type-tools label { gap: 8px; }
+  .type-edit { flex: none; padding-inline: 12px; }
+  .sample-filters button { padding: 8px 12px; }
+  .sample-caption, .sample-detail { padding: 17px; }
+  .sample-links { gap: 2px 14px; }
+}
+@media (max-width: 375px) {
+  .sample-scene button { width: 32px; height: 32px; }
+}
