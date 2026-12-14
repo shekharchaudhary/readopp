@@ -19,7 +19,7 @@ export function WorkflowTextRegion({ children }: { children: ReactNode }) {
     window.addEventListener("scroll", reset, { passive: true });
     return () => { reset(); resize.disconnect(); reduce.removeEventListener("change", update); fine.removeEventListener("change", update); window.removeEventListener("scroll", reset); };
   }, []);
-  return <div ref={root} className="workflow-text-region max-w-[430px]" onPointerLeave={reset} onPointerMove={event => {
+  return <div ref={root} className="workflow-text-region" onPointerLeave={reset} onPointerMove={event => {
     if (!enabled.current || event.pointerType !== "mouse" || !root.current) return;
     if (!positions.current.length) positions.current = Array.from(root.current.querySelectorAll<HTMLElement>("[data-workflow-ink]")).map(element => { const box = element.getBoundingClientRect(); return { element, left: box.left, top: box.top }; });
     point.current = { x: event.clientX, y: event.clientY };

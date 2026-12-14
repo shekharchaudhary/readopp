@@ -95,6 +95,8 @@ export function UrlInput() {
   const [workspaceProvider, setWorkspaceProvider] =
     useState<WorkspaceProvider | null>(null);
   const [workspaceUrl, setWorkspaceUrl] = useState("");
+  const [articleUrl, setArticleUrl] = useState("");
+  const linkInput = useRef<HTMLInputElement>(null);
   const [quota, setQuota] = useState<Quota | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const googleDocsTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -132,6 +134,7 @@ export function UrlInput() {
 
   useEffect(() => {
     if (!workspaceProvider) return;
+    linkInput.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -183,6 +186,10 @@ export function UrlInput() {
   }
 
   function openWorkspaceConnector(provider: WorkspaceProvider) {
+    if (workspaceProvider === provider) {
+      linkInput.current?.focus();
+      return;
+    }
     setError(null);
     setConnectorNotice(null);
     setWorkspaceUrl("");
@@ -206,13 +213,11 @@ export function UrlInput() {
   }
 
   async function submitWorkspaceLink() {
-    if (!workspaceProvider || submitting || uploading || blocked) return;
+    if (submitting || uploading || blocked) return;
+    const url = (workspaceProvider ? workspaceUrl : articleUrl).trim();
     setError(null);
     setConnectorNotice(null);
-    const validationError = validateWorkspaceUrl(
-      workspaceUrl,
-      workspaceProvider
-    );
+    const validationError = validateWorkspaceUrl(url, workspaceProvider ?? "Web article");
     if (validationError) {
       setError(validationError);
       return;
@@ -223,7 +228,7 @@ export function UrlInput() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          url: workspaceUrl.trim(),
+          url,
           audienceLevel: audience,
           style,
           publishingGoal,
@@ -254,88 +259,77 @@ export function UrlInput() {
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (workspaceProvider) void submitWorkspaceLink();
+        void submitWorkspaceLink();
       }}
       onDragOver={event => { if (event.dataTransfer.types.includes("Files") && !submitting && !uploading && !blocked) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={event => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDragging(false); if (submitting || uploading || blocked) return; const file = event.dataTransfer.files[0]; if (file) void uploadFile(file); }}
-      className={"interactive-source space-y-5 " + (dragging ? "is-dragging" : "")}
+      className={"interactive-source space-y-3 " + (dragging ? "is-dragging" : "")}
       aria-busy={submitting || !!uploading}
     >
       {dragging && <p role="status" className="drop-feedback">Drop your document to start a story</p>}
       <div>
-        <div className="mb-3 flex items-end justify-between gap-3">
-          <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-              <CursorText text="Add your source" />
-            </p>
-            <p className="mt-1 text-sm text-ink-soft"><CursorText text="Use a public document link or upload a file." /></p>
-          </div>
-          <span className="hidden text-[10px] font-semibold uppercase tracking-[.1em] text-ink-faint sm:block"><CursorText text="Review the brief first" /></span>
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="workspace-document-url" className="text-sm font-semibold text-ink">
+            {workspaceProvider ? `Shared ${workspaceProvider} link` : <CursorText text="Paste a public link" />}
+          </label>
+          {workspaceProvider ? (
+            <button type="button" onClick={closeWorkspaceConnector} aria-label="Close document link form"
+              className="text-xs font-medium text-ink-soft hover:underline">Change ×</button>
+          ) : <span className="text-xs text-ink-muted">Review before creating</span>}
         </div>
-
-        {connectorNotice && workspaceProvider && <p role="status" className="mb-3 rounded-xl bg-paper-soft p-3 text-xs text-ink-soft">{connectorNotice}</p>}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <button
-            ref={googleDocsTriggerRef}
-            type="button"
-            onClick={() => openWorkspaceConnector("Google Docs")}
-            aria-expanded={workspaceProvider === "Google Docs"}
-            aria-controls="workspace-document-link-form"
+        <div id="workspace-document-link-form" className="source-link">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M10 13.8a5 5 0 0 0 7.1 0l3.2-3.2a5 5 0 0 0-7.1-7.1l-1.8 1.8m2.6 4.9a5 5 0 0 0-7.1 0l-3.2 3.2a5 5 0 0 0 7.1 7.1l1.8-1.8"/>
+          </svg>
+          <input
+            ref={linkInput}
+            id="workspace-document-url"
+            aria-invalid={!!error}
+            aria-describedby={error ? "source-error" : undefined}
+            type="url"
+            value={workspaceProvider ? workspaceUrl : articleUrl}
+            onChange={event => {
+              setError(null);
+              setConnectorNotice(null);
+              if (workspaceProvider) setWorkspaceUrl(event.target.value);
+              else setArticleUrl(event.target.value);
+            }}
+            placeholder={workspaceProvider === "Google Docs" ? "https://docs.google.com/document/d/…"
+              : workspaceProvider === "Notion" ? "https://your-page.notion.site/…" : "Article or document URL"}
             disabled={submitting || !!uploading || blocked}
-            className="group flex min-h-28 flex-col justify-between rounded-2xl border border-paper-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-[#bfcf9d] hover:shadow-[0_16px_30px_-26px_rgba(72,72,72,.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#648e2e] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[#e4e4e4] bg-[#fafafa] text-sm font-bold text-[#4285f4]">G</span>
-            <span className="mt-4 flex w-full items-end justify-between gap-3">
-              <span><b className="block text-sm text-ink"><CursorText text="Google Docs" /></b><small className="mt-1 block text-[11px] text-ink-muted"><CursorText text="Use a shared link" /></small></span>
-              <span aria-hidden className="text-ink-muted transition-transform group-hover:translate-x-0.5">→</span>
-            </span>
-          </button>
-
-          <button
-            ref={notionTriggerRef}
-            type="button"
-            onClick={() => openWorkspaceConnector("Notion")}
-            aria-expanded={workspaceProvider === "Notion"}
-            aria-controls="workspace-document-link-form"
-            disabled={submitting || !!uploading || blocked}
-            className="group flex min-h-28 flex-col justify-between rounded-2xl border border-paper-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-[#bfcf9d] hover:shadow-[0_16px_30px_-26px_rgba(72,72,72,.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#648e2e] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[#d9d9d9] bg-white font-serif text-sm font-bold text-[#333]">N</span>
-            <span className="mt-4 flex w-full items-end justify-between gap-3">
-              <span><b className="block text-sm text-ink"><CursorText text="Notion" /></b><small className="mt-1 block text-[11px] text-ink-muted"><CursorText text="Use a shared link" /></small></span>
-              <span aria-hidden className="text-ink-muted transition-transform group-hover:translate-x-0.5">→</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openJournalExport}
-            disabled={submitting || !!uploading || blocked}
-            className="group flex min-h-28 flex-col justify-between rounded-2xl border border-paper-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-[#bfcf9d] hover:shadow-[0_16px_30px_-26px_rgba(72,72,72,.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#648e2e] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <JournalLogo />
-            <span className="mt-4 flex w-full items-end justify-between gap-3">
-              <span><b className="block text-sm text-ink"><CursorText text="Journal" /></b><small className="mt-1 block text-[11px] text-ink-muted"><CursorText text="Upload an export" /></small></span>
-              <span aria-hidden className="text-ink-muted transition-transform group-hover:translate-x-0.5">→</span>
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={submitting || !!uploading || blocked}
-            className="group flex min-h-28 flex-col justify-between rounded-2xl border border-paper-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-[#bfcf9d] hover:shadow-[0_16px_30px_-26px_rgba(72,72,72,.65)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#648e2e] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#eef6df] text-base font-bold text-[#648e2e]">↑</span>
-            <span className="mt-4 flex w-full items-end justify-between gap-3">
-              <span><b className="block text-sm text-ink"><CursorText text="Upload document" /></b><small className="mt-1 block text-[11px] leading-4 text-ink-muted"><CursorText text={uploading ? `Uploading ${uploading}…` : DOCUMENT_UPLOAD_LABEL} /></small></span>
-              <span aria-hidden className="text-ink-muted transition-transform group-hover:-translate-y-0.5">↑</span>
-            </span>
+          />
+          <button type="submit" className="landing-button"
+            disabled={submitting || !!uploading || blocked || !(workspaceProvider ? workspaceUrl : articleUrl).trim()}>
+            {submitting ? "Reading…" : "Create story →"}
           </button>
         </div>
-
-        <p className="mt-3 text-center text-[10px] text-ink-muted"><CursorText text="You can also drag a PDF, Word, Markdown, or text file here." /></p>
+        <div className="source-options">
+          <button type="button" onClick={() => fileRef.current?.click()}
+            disabled={submitting || !!uploading || blocked} title={DOCUMENT_UPLOAD_LABEL}>
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/>
+            </svg>
+            <CursorText text="Upload document" />
+          </button>
+          {(["Google Docs", "Notion"] as const).map(provider => (
+            <button key={provider} type="button" ref={provider === "Google Docs" ? googleDocsTriggerRef : notionTriggerRef}
+              onClick={() => openWorkspaceConnector(provider)} aria-controls="workspace-document-link-form"
+              aria-pressed={workspaceProvider === provider} disabled={submitting || !!uploading || blocked}>
+              {provider === "Google Docs" ? <GoogleLogo size={15} /> :
+                <b aria-hidden="true" className="font-serif text-base leading-none">N</b>}
+              <CursorText text={provider} />
+            </button>
+          ))}
+          <button type="button" onClick={openJournalExport} disabled={submitting || !!uploading || blocked}>
+            <JournalLogo /><CursorText text="Journal" />
+          </button>
+        </div>
+        <p className="mt-3 text-xs text-ink-muted" role="status">
+          {uploading ? `Uploading ${uploading}…` : connectorNotice ?? (workspaceProvider
+            ? `Choose a ${workspaceProvider} page anyone with the link can read.`
+            : <><span className="hidden sm:inline">Or drop a file here · </span>{DOCUMENT_UPLOAD_LABEL}</>)}
+        </p>
         <input
           ref={fileRef}
           type="file"
@@ -348,64 +342,9 @@ export function UrlInput() {
           }}
         />
 
-        {workspaceProvider ? (
-          <div id="workspace-document-link-form" className="mt-3 rounded-2xl border border-paper-line bg-surface p-4 shadow-[0_18px_40px_-34px_rgba(16,16,16,.55)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-sm font-semibold text-ink">
-                  {workspaceProvider === "Web article" ? "Start with a source link" : `Add a ${workspaceProvider} document`}
-                </p>
-                <p className="mt-1 text-xs leading-5 text-ink-muted">
-                  Paste a public article or shared document. You’ll review the brief before Readopp creates your panels.
-                </p>
-              </div>
-              {workspaceProvider !== "Web article" && <button
-                type="button"
-                onClick={closeWorkspaceConnector}
-                aria-label="Close document link form"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm text-ink-muted transition hover:bg-paper hover:text-ink"
-              >
-                ×
-              </button>}
-            </div>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <label className="sr-only" htmlFor="workspace-document-url">
-                Shared {workspaceProvider} link
-              </label>
-              <input
-                id="workspace-document-url"
-                aria-invalid={!!error}
-                aria-describedby={error ? "source-error" : undefined}
-                type="url"
-                value={workspaceUrl}
-                onChange={(event) => setWorkspaceUrl(event.target.value)}
-                placeholder={
-                  workspaceProvider === "Google Docs"
-                    ? "https://docs.google.com/document/d/…"
-                    : workspaceProvider === "Notion" ? "https://your-page.notion.site/…" : "https://example.com/article"
-                }
-                disabled={submitting || !!uploading || blocked}
-                className="min-w-0 flex-1 rounded-xl border border-paper-line bg-paper px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink-faint focus:border-ink-muted disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                disabled={submitting || !!uploading || blocked || !workspaceUrl.trim()}
-                className="shrink-0 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-paper transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {submitting ? "Reading…" : "Create story →"}
-              </button>
-            </div>
-          </div>
-        ) : connectorNotice ? (
-          <p role="status" className="mt-3 rounded-xl bg-paper-soft px-4 py-3 text-xs leading-5 text-ink-soft">
-            {connectorNotice}
-          </p>
-        ) : null}
-
-
       </div>
 
-      <details className="group border-y border-paper-line py-3">
+      <details className="group border-t border-paper-line pt-2.5">
         <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-ink-soft">
           <span><CursorText text="Adjust the brief" /> <span className="font-normal text-ink-muted"><CursorText text="— optional" /></span></span>
           <span aria-hidden className="text-base transition-transform group-open:rotate-45">+</span>
@@ -554,7 +493,7 @@ function validateWorkspaceUrl(
   try {
     url = new URL(value.trim());
   } catch {
-    return `Paste a valid ${provider} link.`;
+    return provider === "Web article" ? "Paste a valid public link." : `Paste a valid ${provider} link.`;
   }
   if (url.protocol !== "https:") {
     return "Use the secure https:// document link.";
@@ -584,9 +523,9 @@ function JournalLogo() {
   return (
     <span
       aria-hidden
-      className="grid h-8 w-8 place-items-center overflow-hidden rounded-[9px] border border-[#54566f] bg-[#25273d] shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_2px_5px_rgba(37,39,61,.18)]"
+      className="grid h-[17px] w-[17px] place-items-center overflow-hidden rounded-[5px] border border-[#54566f] bg-[#25273d] shadow-[inset_0_1px_0_rgba(255,255,255,.16),0_2px_5px_rgba(37,39,61,.18)]"
     >
-      <svg width="25" height="25" viewBox="0 0 32 32" fill="none">
+      <svg width="15" height="15" viewBox="0 0 32 32" fill="none">
         <defs>
           <linearGradient id="journal-purple" x1="5" y1="5" x2="17" y2="18" gradientUnits="userSpaceOnUse">
             <stop stopColor="#B05BFF" />
