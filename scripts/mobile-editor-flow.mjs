@@ -128,20 +128,20 @@ async function main() {
 
   console.log("→ verify source chooser and optional brief");
   const googleDocsButton = page
-    .locator('button[aria-expanded]')
+    .locator('button[aria-pressed]')
     .filter({ hasText: "Google Docs" });
   await googleDocsButton.click();
   const workspaceInput = page.getByLabel("Shared Google Docs link");
   await workspaceInput.fill("https://example.com/not-a-google-document");
-  await page.getByRole("button", { name: "Create from document" }).click();
+  await page.getByRole("button", { name: "Create story →" }).click();
   await page
     .getByRole("alert")
-    .getByText("Paste a Google Docs document link from docs.google.com.")
+    .filter({ hasText: "Paste a Google Docs document link from docs.google.com." })
     .waitFor();
   await page.getByRole("button", { name: "Close document link form" }).click();
 
   const notionButton = page
-    .locator('button[aria-expanded]')
+    .locator('button[aria-pressed]')
     .filter({ hasText: "Notion" });
   await notionButton.click();
   const notionInput = page.getByLabel("Shared Notion link");
@@ -159,10 +159,10 @@ async function main() {
   });
   await page
     .getByRole("alert")
-    .getByText("Upload a PDF, Word (.docx), Markdown, or text document.")
+    .filter({ hasText: "Upload a PDF, Word (.docx), Markdown, or text document." })
     .waitFor();
 
-  await page.getByText("Adjust the brief", { exact: false }).click();
+  await page.locator("summary").filter({ hasText: "Adjust the brief" }).click();
   const discussGoal = page.getByRole("button", { name: "Discuss", exact: true });
   const technicalAudience = page.getByRole("button", { name: "Technical", exact: true });
   const boldStyle = page.getByRole("button", { name: "Bold", exact: true });

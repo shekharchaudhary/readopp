@@ -61,18 +61,21 @@ export function Nav() {
           <span aria-hidden className="brand-mark grid h-8 w-8 rotate-[-8deg] place-items-center rounded-xl bg-[#cce68a] text-sm text-[#484848]">R</span>
           Readopp
         </Link>
-        <div className="flex items-center gap-1 text-sm">
+        <div className="flex items-center gap-1 whitespace-nowrap text-sm">
           <a
-            href="/samples#diagrams"
-            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink sm:inline-block"
+            href="/#templates"
+            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[900px]:inline-block"
           >
-            Color palettes
+            Templates
           </a>
           <a
             href="/#how-it-works"
-            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink sm:inline-block"
+            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[900px]:inline-block"
           >
             How it works
+          </a>
+          <a href="/samples#diagrams" className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink lg:inline-block">
+            Color palettes
           </a>
           {PRO_FEATURES_ENABLED && (
           <Link
@@ -85,19 +88,19 @@ export function Nav() {
           {signedIn && (
             <Link
               href="/library"
-              className="hidden rounded-md px-2 py-1.5 font-semibold text-ink-soft transition-colors hover:text-ink sm:inline-block sm:px-3"
+              className="hidden rounded-md px-2 py-1.5 font-semibold text-ink-soft transition-colors hover:text-ink min-[900px]:inline-block sm:px-3"
             >
               Library
             </Link>
           )}
           <a
             href="/#try"
-            className="ml-2 hidden rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition hover:bg-ink/90 sm:inline-block"
+            className="ml-2 hidden rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-paper transition hover:bg-ink/90 min-[900px]:inline-block"
           >
             Start creating
           </a>
           <span className="flex items-center">
-            <span aria-hidden className="mx-1 hidden h-5 w-px bg-paper-line sm:block" />
+            <span aria-hidden className="mx-1 hidden h-5 w-px bg-paper-line min-[900px]:block" />
             <ThemeToggle />
             <AuthMenu />
             <MobileNav signedIn={signedIn} />
