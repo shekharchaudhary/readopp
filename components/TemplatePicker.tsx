@@ -7,6 +7,7 @@ import type { Explainer, TemplateId } from "@/lib/shared/schemas";
 import { DIAGRAM_PALETTES, diagramFor, type DiagramPalette } from "@/lib/shared/diagramPalettes";
 import { DiagramPalettes } from "./DiagramPalettes";
 import { DiagramSpecimen } from "./DiagramSpecimen";
+import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 
 /** Snapshot of one template the picker shows on its card. */
 export interface TemplateOption {
@@ -39,6 +40,7 @@ interface Props {
   current: TemplateId | undefined;
   colors?: StoryColors;
   panels: PreviewPanel[];
+  copyVersion?: string;
   onChange?: (next: TemplateId, preview: TemplateOption["preview"], saved: Explainer) => void;
 }
 
@@ -47,7 +49,8 @@ interface Props {
  * one PATCHes the explainer and notifies the parent so the cache-busted
  * export URL refreshes.
  */
-export function TemplatePicker({ explainerId, current = "swiss-poster", colors, panels, onChange }: Props) {
+export function TemplatePicker({ explainerId, current = "swiss-poster", colors, panels, copyVersion, onChange }: Props) {
+  const copyOnly = !!copyVersion;
   const { library, toggle, update, remember, storageError, load } = useDesignLibrary();
   const [pair, setPair] = useState<Pair | null>(null);
   const [open, setOpen] = useState(false);
@@ -165,10 +168,10 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
     setSaving(id);
     setError(null);
     try {
-      const res = await fetch(`/api/explainers/${encodeURIComponent(explainerId)}`, {
-        method: "PATCH",
+      const res = await fetch(`/api/explainers/${encodeURIComponent(explainerId)}${copyOnly ? "/design-copy" : ""}`, {
+        method: copyOnly ? "POST" : "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ template: id, colors: draft }),
+        body: JSON.stringify({ template: id, colors: draft, version: copyVersion }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -176,7 +179,14 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
         return;
       }
       const applied = options?.find(option => option.id === id);
-      const { explainer } = await res.json();
+      const { explainer, id: copyId } = await res.json();
+      if (copyOnly) {
+        if (!copyId) throw new Error("Missing copy");
+        remember(id);
+        notifyLibrarySaved();
+        window.location.assign(`/e/${encodeURIComponent(copyId)}`);
+        return;
+      }
       if (!explainer || !applied) throw new Error("Missing saved design");
       remember(id);
       onChange?.(id, applied.preview, explainer);
@@ -206,7 +216,11 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
       return [{ ...option, recommendation: byId.get(diagram.layout)?.recommendation }];
     }).sort((a, b) => (a.recommendation?.rank ?? 99) - (b.recommendation?.rank ?? 99));
   }, [category, options, palette, library]);
-  const actions = { favorites: library.favorites, toggle, compare, canPreview: panels.length > 0 && !saving };
+  const actions = {
+    favorites: library.favorites, toggle, compare, copyOnly, canPreview: panels.length > 0 && !saving,
+    removeRecent: category === "Recent" ? (id: TemplateId) =>
+      update({ ...library, recent: library.recent.filter(item => item !== id) }) : undefined,
+  };
 
   return (
     <>
@@ -254,11 +268,12 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
                     {pair ? "Compare designs" : "Choose a design"}
                   </h2>
                   <p className="mt-1 text-xs leading-5 text-ink-soft sm:text-sm">
-                    {pair ? "Preview the same panel in two designs. Apply one to update your story."
+                    {copyOnly ? "These previews use your story text. Save a copy to try a design and keep your original canvases intact."
+                      : pair ? "Preview the same panel in two designs. Apply one to update your story."
                       : category === "Diagrams" ? "Try a palette, then choose a layout."
                       : "Preview your story before applying a template."}
                   </p>
-                  {customPanelCount > 0 ? (
+                  {!copyOnly && customPanelCount > 0 ? (
                     <p className="mt-2.5 inline-flex rounded-2xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[10px] leading-4 text-amber-900 sm:text-[11px]">
                       {customPanelCount} canvas-customized panel{customPanelCount === 1 ? "" : "s"} will keep their artwork.
                     </p>
@@ -314,7 +329,7 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
             ) : (
               <div className="p-5 sm:p-8">
                 {pair && panels.length ? (
-                  <DesignComparison {...{ pair, panels, options, explainerId, current }} change={setPair} onPick={pick} busy={!!saving} />
+                  <DesignComparison {...{ pair, panels, options, explainerId, current, copyOnly }} change={setPair} onPick={pick} busy={!!saving} />
                 ) : category === "My designs" ? (
                   <SavedDesigns {...{ library, update, current, colors, options, compare }} canPreview={!!panels.length} />
                 ) : <>
@@ -386,6 +401,8 @@ function humanizeTemplateId(id: TemplateId): string {
 }
 
 interface CardActions {
+  copyOnly: boolean;
+  removeRecent?: (id: TemplateId) => void;
   favorites: TemplateId[];
   toggle: (id: TemplateId) => void;
   canPreview: boolean;
@@ -471,7 +488,8 @@ function TemplateCard({
   onPick: () => void;
 }) {
   const favorite = actions.favorites.includes(option.id);
-  const disabled = !option.available || isSaving || isCurrent || option.locked || !actions.canPreview;
+  const applied = isCurrent && !actions.copyOnly;
+  const disabled = !option.available || isSaving || applied || option.locked || !actions.canPreview;
   return (
     <article
       data-template-card-id={option.id}
@@ -514,7 +532,7 @@ function TemplateCard({
                     : `Also fits · ${option.recommendation.rank}`}
                 </span>
               ) : null}
-              {isCurrent ? (
+              {applied ? (
                 <span className="rounded-full bg-sky px-2 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-white">
                   ✓ Current
                 </span>
@@ -541,11 +559,12 @@ function TemplateCard({
           type="button"
           data-template-id={option.id}
           disabled={disabled}
-          aria-pressed={isCurrent}
+          aria-pressed={applied}
+          aria-label={actions.copyOnly && option.available && !option.locked ? "Save a copy with " + option.name : undefined}
           onClick={onPick}
           className={
             "min-h-10 w-full rounded-xl border px-3 py-2 text-center text-xs font-semibold transition " +
-            (isCurrent
+            (applied
               ? "border-sky/25 bg-sky-soft text-sky-deep"
               : "border-ink bg-ink text-paper hover:bg-ink-soft") +
             (disabled ? " cursor-default opacity-70" : "")
@@ -553,14 +572,17 @@ function TemplateCard({
         >
           {isSaving
             ? "Applying…"
-            : isCurrent
+            : applied
               ? "Current"
               : option.locked ? "Pro template"
               : option.available
-                ? `Use ${option.name}`
+                ? actions.copyOnly ? "Save a copy" : `Use ${option.name}`
                 : "Coming soon"}
         </button>
         </div>
+        {actions.removeRecent && <button type="button" aria-label={`Remove ${option.name} from Recent`}
+          onClick={() => actions.removeRecent?.(option.id)}
+          className="min-h-9 text-xs text-ink-soft hover:underline">Remove from Recent</button>}
         <div className="min-h-10 text-xs leading-5 text-ink-soft line-clamp-2">{option.tagline}</div>
         {option.recommendation && (
           <div className="space-y-2 rounded-xl bg-sky-soft px-3 py-2.5 text-[10px] leading-4 text-sky-deep">

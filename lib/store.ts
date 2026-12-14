@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   ExplainerSchema,
   type AudienceLevel,
@@ -369,15 +369,14 @@ function rowToExplainer(row: ExplainerRow): Explainer {
   return parsed.data;
 }
 
-async function insertExplainer(
+function explainerRow(
   explainer: Explainer,
   meta: { userId: string; cacheKey: string; jobId: string }
-): Promise<void> {
-  const admin = getAdminSupabase();
+) {
   // We don't run supabase-gen-types in CI, so the client infers row shape
   // as `never`. Cast the payload through `unknown` to keep type-safety
   // localised to the Explainer + meta inputs.
-  const row = {
+  return {
     id: explainer.id,
     user_id: meta.userId,
     job_id: meta.jobId,
@@ -394,6 +393,14 @@ async function insertExplainer(
     resume_doc: explainer.resumeDoc ?? null,
     evidence_map: explainer.evidenceMap ?? null,
   } as unknown as never;
+}
+
+async function insertExplainer(
+  explainer: Explainer,
+  meta: { userId: string; cacheKey: string; jobId: string }
+): Promise<void> {
+  const admin = getAdminSupabase();
+  const row = explainerRow(explainer, meta);
   // Upsert (not insert) so the cache-hit path works: when a user
   // re-submits a URL they already have an explainer for, completeJob
   // calls us with the cached explainer's existing id. A plain insert
@@ -405,6 +412,15 @@ async function insertExplainer(
   if (error) {
     throw new Error(`Failed to persist explainer ${explainer.id}: ${error.message}`);
   }
+}
+
+/** Insert a separate owner-scoped story without changing generation cache hits. */
+export async function insertDesignCopy(story: Explainer, userId: string) {
+  const id = randomUUID();
+  const row = explainerRow({ ...story, id }, { userId, jobId: story.jobId, cacheKey: `copy:${id}` });
+  const { error } = await getServerSupabase().from("explainers").insert(row);
+  if (error) throw new Error("Unable to save a copy.");
+  return id;
 }
 
 /**
@@ -436,13 +452,11 @@ export async function findCachedExplainer(
  * Public read — anyone with the id can fetch (the /e/:id share link).
  * RLS policy allows SELECT for everyone.
  */
-export async function getExplainer(id: string): Promise<Explainer | undefined> {
+export async function getExplainer(id: string, ownerId?: string): Promise<Explainer | undefined> {
   const supabase = getServerSupabase();
-  const { data, error } = await supabase
-    .from("explainers")
-    .select("*")
-    .eq("id", id)
-    .maybeSingle();
+  let query = supabase.from("explainers").select("*").eq("id", id);
+  if (ownerId) query = query.eq("user_id", ownerId);
+  const { data, error } = await query.maybeSingle();
   if (error || !data) return undefined;
   try {
     return rowToExplainer(data as ExplainerRow);
