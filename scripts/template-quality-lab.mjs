@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 
 const root = join(process.cwd(), "tmp", "template-lab");
-const allTemplates = ["tachyon","aurora-glass","bento-grid","swiss-poster","adaptive-editorial","editorial-report","modern-technical","data-story","bold-social","editorial-broadsheet","magazine-cover","new-yorker-frame","terminal-brutalist","engineering-spec","notebook-cell","receipt","index-card","boarding-pass","highlighter-reader","sticky-notes","kindle-highlight","editorial-brutalist","tabloid-splash","risograph-zine","galaxy-brain"];
+const allTemplates = ["tachyon","instagram-carousel","tiktok-story","aurora-glass","bento-grid","swiss-poster","adaptive-editorial","editorial-report","modern-technical","data-story","bold-social","editorial-broadsheet","magazine-cover","new-yorker-frame","terminal-brutalist","engineering-spec","notebook-cell","receipt","index-card","boarding-pass","highlighter-reader","sticky-notes","kindle-highlight","editorial-brutalist","tabloid-splash","risograph-zine","galaxy-brain"];
 const allFormats = { square:[1080,1080], vertical:[1080,1920], landscape:[1200,627] };
 const templates = process.env.READOPP_LAB_TEMPLATES
   ? process.env.READOPP_LAB_TEMPLATES.split(",").filter(Boolean)

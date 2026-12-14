@@ -11,6 +11,7 @@
     "templates:lab": "node scripts/template-quality-lab.mjs",
     "templates:scenes": "tsx scripts/template-scene-check.ts",
     "templates:diagrams": "node --import tsx scripts/color-diagrams-check.ts",
+    "templates:social": "node --import tsx scripts/social-templates-check.mjs",
     "templates:colors": "node --import tsx scripts/template-colors-check.ts",
     "templates:storyboards": "tsx scripts/render-identity-storyboards.ts",
     "creation:check": "tsx scripts/creation-structure-check.ts",

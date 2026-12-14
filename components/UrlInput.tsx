@@ -12,6 +12,8 @@ import {
 import type { AudienceLevel, BrandStyle, PublishingGoal, VoiceProfileId } from "@/lib/shared/schemas";
 import { VOICE_PROFILES } from "@/lib/voiceProfiles";
 import { CursorText } from "@/components/ui/CursorText";
+import { StoryFormatPicker } from "./StoryFormatPicker";
+import type { SocialTemplate } from "@/lib/shared/socialTemplates";
 import { GoogleLogo } from "./GoogleLogo";
 
 const AUDIENCE_OPTIONS: {
@@ -85,6 +87,7 @@ export function UrlInput() {
   const router = useRouter();
   const [dragging, setDragging] = useState(false);
   const [audience, setAudience] = useState<AudienceLevel>("general");
+  const [socialTemplate, setSocialTemplate] = useState<SocialTemplate>();
   const [style, setStyle] = useState<BrandStyle>("editorial");
   const [publishingGoal, setPublishingGoal] = useState<PublishingGoal>("teach");
   const [voiceProfileId, setVoiceProfileId] = useState<VoiceProfileId>("clear_expert");
@@ -164,6 +167,7 @@ export function UrlInput() {
       form.append("file", file);
       form.append("audienceLevel", audience);
       form.append("style", style);
+      if (socialTemplate) form.append("socialTemplate", socialTemplate);
       form.append("publishingGoal", publishingGoal);
       form.append("voiceProfileId", voiceProfileId);
       const res = await fetch("/api/jobs/upload", { method: "POST", body: form });
@@ -233,6 +237,7 @@ export function UrlInput() {
           style,
           publishingGoal,
           voiceProfileId,
+          socialTemplate,
         }),
       });
       const data = await res.json();
@@ -343,6 +348,9 @@ export function UrlInput() {
         />
 
       </div>
+
+      <StoryFormatPicker value={socialTemplate} onChange={setSocialTemplate}
+        disabled={submitting || !!uploading || blocked} />
 
       <details className="group border-t border-paper-line pt-2.5">
         <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-ink-soft">

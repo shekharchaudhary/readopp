@@ -95,6 +95,7 @@ export async function POST(
   // default template if the explainer's id isn't recognised or there's
   // no implementation yet.
   const template = getTemplate(explainer.template);
+  const deviceScaleFactor = template.category === "Social" ? 1 : 2;
   const omitBackground = templateColors(template, explainer, brand).background === "transparent";
   const panelIsClear = (panel: Explainer["panels"][number]) => isCanvasOverride(panel.content)
     ? canvasBackground(panel.content, template) === "transparent"
@@ -130,6 +131,7 @@ export async function POST(
         html,
         format,
         cacheKeyParts: [explainer.id, panelId, format, version],
+        deviceScaleFactor,
         omitBackground: panelIsClear(panel),
         browser,
       });
@@ -165,7 +167,7 @@ export async function POST(
     }
     const ctx = await browser.newContext({
       viewport: { width: dims.w, height: dims.h },
-      deviceScaleFactor: 2,
+      deviceScaleFactor,
     });
     const page = await ctx.newPage();
     const renders: PanelRender[] = [];

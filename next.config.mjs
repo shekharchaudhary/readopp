@@ -25,6 +25,7 @@ const nextConfig = {
     // bundled ffmpeg) into the serverless function dir or runtime can't find
     // them. Same for the bundled ffmpeg used by the video render path.
     outputFileTracingIncludes: {
+      "/api/**": ["./public/posters/*.webp", "./node_modules/@excalidraw/excalidraw/dist/prod/fonts/Excalifont/*.woff2"],
       "/api/explainers/**": [
         "./node_modules/@sparticuz/chromium/**",
         "./node_modules/@ffmpeg-installer/**",

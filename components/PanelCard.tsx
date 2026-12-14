@@ -18,7 +18,7 @@ import {
   clearCanvasOverride,
   isCanvasOverride,
   markCanvasOverride,
-} from "@/lib/templates/canvasOverride";
+} from "@/lib/shared/canvasFlags";
 import {
   templateSupportsPanelLayouts,
 } from "@/lib/templates/panelLayouts";

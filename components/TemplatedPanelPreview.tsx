@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { preferredFormat } from "@/lib/shared/socialTemplates";
+import { EXPORT_DIMENSIONS } from "@/lib/export/dimensions";
 import type { TemplateId } from "@/lib/shared/schemas";
 
 interface Props {
@@ -33,6 +35,8 @@ export function TemplatedPanelPreview({
   transparent,
   previewTemplate,
 }: Props) {
+  const format = preferredFormat(templateId);
+  const { w, h } = EXPORT_DIMENSIONS[format];
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
@@ -52,7 +56,7 @@ export function TemplatedPanelPreview({
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/explainers/${encodeURIComponent(explainerId)}/panels/${encodeURIComponent(sectionId)}/template-html?format=square${draftColors || previewTemplate ? "&template=" + encodeURIComponent(templateId) : ""}${draftColors ? "&colors=" + encodeURIComponent(draftColors) : ""}`,
+          `/api/explainers/${encodeURIComponent(explainerId)}/panels/${encodeURIComponent(sectionId)}/template-html?format=${format}${draftColors || previewTemplate ? "&template=" + encodeURIComponent(templateId) : ""}${draftColors ? "&colors=" + encodeURIComponent(draftColors) : ""}`,
           { cache: "no-store", signal: controller.signal }
         );
         if (!res.ok) {
@@ -76,19 +80,18 @@ export function TemplatedPanelPreview({
       cancelled = true;
       controller.abort();
     };
-  }, [explainerId, sectionId, cacheKey, templateId, draftColors, previewTemplate]);
+  }, [explainerId, sectionId, cacheKey, templateId, draftColors, previewTemplate, format]);
 
   // Keep the iframe scaled to whatever width the parent card allows.
   useEffect(() => {
     if (!containerRef.current) return;
     const el = containerRef.current;
     const ro = new ResizeObserver(() => {
-      const w = el.clientWidth;
-      setScale(w / 1080);
+      setScale(el.clientWidth / w);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [w]);
 
   return (
     <div
@@ -97,7 +100,7 @@ export function TemplatedPanelPreview({
       data-section-id={sectionId}
       data-preview-state={error ? "error" : html !== null && iframeLoaded ? "ready" : "loading"}
       className="relative w-full overflow-hidden rounded-md border border-paper-line bg-white"
-      style={{ aspectRatio: "1 / 1" }}
+      style={{ aspectRatio: `${w} / ${h}`, maxWidth: h > w ? 420 : undefined, marginInline: "auto" }}
     >
       {error && (
         <div className="absolute inset-0 flex items-center justify-center p-4 text-sm text-ink-soft">
@@ -152,8 +155,8 @@ export function TemplatedPanelPreview({
             );
           }}
           style={{
-            width: 1080,
-            height: 1080,
+            width: w,
+            height: h,
             transform: `scale(${scale})`,
             transformOrigin: "top left",
             border: 0,

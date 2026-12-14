@@ -3,13 +3,16 @@
  *
  * The panel preview and the canvas now consume the same scene graph. This
  * small renderer only implements the primitives emitted by templateScene
- * (text, rectangle, ellipse, and line); imported/user-authored scenes still
+ * (text, rectangle, ellipse, image, and line); imported/user-authored scenes still
  * use Excalidraw's own exporter when the user presses Save or Export.
  */
+
+import { EXPORT_DIMENSIONS } from "../export/dimensions";
 
 type SceneElement = Record<string, unknown>;
 
 const FONT_STACKS: Record<number, string> = {
+  5: 'Excalifont, "Bradley Hand", cursive',
   1: '"Comic Sans MS", "Bradley Hand", cursive',
   2: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
   3: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
@@ -18,15 +21,16 @@ const FONT_STACKS: Record<number, string> = {
 
 export function renderEditableSceneSvg(scene: unknown): string {
   const record = asRecord(scene);
+  const { w, h } = record?.readoppFormat === "vertical" ? EXPORT_DIMENSIONS.vertical : EXPORT_DIMENSIONS.square;
   const elements = Array.isArray(record?.elements)
     ? (record.elements as SceneElement[]).filter((element) => !element.isDeleted)
     : [];
   const background =
     asRecord(record?.appState)?.viewBackgroundColor?.toString() || "#FAF9F5";
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080" role="img" aria-label="Editable panel preview">
-  <rect width="1080" height="1080" fill="${escapeAttr(background)}"/>
-  ${elements.map(renderElement).join("\n  ")}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Editable panel preview">
+  <rect width="${w}" height="${h}" fill="${escapeAttr(background)}"/>
+  ${elements.map(element => renderElement(element, asRecord(record?.files))).join("\n  ")}
 </svg>`;
 }
 
@@ -36,7 +40,14 @@ export function renderEditableSceneHtml(scene: unknown): string {
   </style></head><body>${renderEditableSceneSvg(scene)}</body></html>`;
 }
 
-function renderElement(element: SceneElement): string {
+function renderElement(element: SceneElement, files: ReturnType<typeof asRecord>): string {
+  if (element.type === "image") {
+    const data = stringValue(asRecord(files?.[stringValue(element.fileId)])?.dataURL);
+    const crop = asRecord(element.crop);
+    if (!crop || !/^data:image\/webp;base64,[a-zA-Z0-9+/=]+$/.test(data)) return "";
+    const view = [crop.x, crop.y, crop.width, crop.height].map(v => numberValue(v)).join(" ");
+    return `<svg x="${numberValue(element.x)}" y="${numberValue(element.y)}" width="${numberValue(element.width)}" height="${numberValue(element.height)}" viewBox="${view}" overflow="hidden" opacity="${numberValue(element.opacity, 100) / 100}"><image width="${numberValue(crop.naturalWidth)}" height="${numberValue(crop.naturalHeight)}" href="${data}"/></svg>`;
+  }
   const type = stringValue(element.type);
   if (type === "rectangle") return renderRectangle(element);
   if (type === "ellipse") return renderEllipse(element);

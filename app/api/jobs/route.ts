@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
+import { designCacheKey } from "@/lib/shared/socialTemplates";
 import { CreateJobRequestSchema } from "@/lib/shared/schemas";
 import { createJob, findCachedExplainer, cacheKeyFor, completeJob } from "@/lib/store";
 import { enqueueJob } from "@/lib/pipeline/runner";
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const { url, audienceLevel, style, publishingGoal, voiceProfileId } = parsed.data;
+  const { url, audienceLevel, style, publishingGoal, voiceProfileId, socialTemplate } = parsed.data;
 
   // Anonymous sign-in if needed. Every job has an owner from this point on,
   // even before the user signs in with a real identity.
@@ -59,8 +60,8 @@ export async function POST(req: Request) {
   // Cache-key short-circuit (per-user): if this user has already generated
   // this exact (url + audience), reuse it without counting against the
   // free-tier quota.
-  const key = cacheKeyFor(url, audienceLevel, style, publishingGoal, voiceProfileId);
-  const cached = await findCachedExplainer(userId, key);
+  const key = designCacheKey(cacheKeyFor(url, audienceLevel, style, publishingGoal, voiceProfileId), socialTemplate);
+  const cached = await findCachedExplainer(userId, key, socialTemplate);
 
   if (!cached) {
     // Block anonymous users who have already used their free generations.
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const job = await createJob({ url, audienceLevel, style, publishingGoal, voiceProfileId, userId });
+  const job = await createJob({ url, audienceLevel, style, publishingGoal, voiceProfileId, userId, socialTemplate, cacheKey: key });
   void trackProductEvent({ userId, name: "job_started", properties: { audienceLevel, style, publishingGoal, cached: Boolean(cached), sourceType: "url" } });
 
   if (cached) {

@@ -7,6 +7,8 @@ import type { Explainer, TemplateId } from "@/lib/shared/schemas";
 import { DIAGRAM_PALETTES, diagramFor, type DiagramPalette } from "@/lib/shared/diagramPalettes";
 import { DiagramPalettes } from "./DiagramPalettes";
 import { DiagramSpecimen } from "./DiagramSpecimen";
+import { POSTERS, preferredFormat } from "@/lib/shared/socialTemplates";
+import { EXPORT_DIMENSIONS } from "@/lib/export/dimensions";
 import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 
 /** Snapshot of one template the picker shows on its card. */
@@ -59,6 +61,7 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
   const [previewSectionId, setPreviewSectionId] = useState<string | null>(null);
   const [customPanelCount, setCustomPanelCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [platform, setPlatform] = useState(current.startsWith("tiktok-") ? "TikTok" : "Instagram");
   const [category, setCategory] = useState("All");
   const [palette, setPalette] = useState<DiagramPalette>(DIAGRAM_PALETTES[0]);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -210,12 +213,13 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
     }
     return options.flatMap(option => {
       if (category !== "All" && option.category !== category) return [];
+      if (category === "Social" && !option.id.startsWith(platform.toLowerCase() + "-")) return [];
       const diagram = diagramFor(option.id);
       if (!diagram) return [option];
       if (diagram.palette.id !== palette.id) return [];
       return [{ ...option, recommendation: byId.get(diagram.layout)?.recommendation }];
     }).sort((a, b) => (a.recommendation?.rank ?? 99) - (b.recommendation?.rank ?? 99));
-  }, [category, options, palette, library]);
+  }, [category, options, palette, library, platform]);
   const actions = {
     favorites: library.favorites, toggle, compare, copyOnly, canPreview: panels.length > 0 && !saving,
     removeRecent: category === "Recent" ? (id: TemplateId) =>
@@ -304,6 +308,7 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
                   {["All", "Favorites", "Recent", "My designs", ...CATEGORY_ORDER.filter((c) => options.some((o) => o.category === c))].map((cat) => (
                     <button key={cat} type="button" aria-pressed={category === cat} onClick={() => {
                       setCategory(cat);
+                      if (cat === "Social") setPlatform(current.startsWith("tiktok-") ? "TikTok" : "Instagram");
                       if (dialogRef.current) dialogRef.current.scrollTop = 0;
                     }} className={"shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition " + (category === cat ? "border-sky bg-sky text-white" : "border-paper-line bg-surface text-ink-muted hover:border-ink-muted hover:text-ink")}>
                       {cat}
@@ -336,6 +341,16 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
                 {!visible.length && <p className="py-12 text-center text-sm text-ink-soft">
                   {category === "Favorites" ? "Star a template to find it here." : "Templates you apply will appear here."}
                 </p>}
+                {category === "Social" && (
+                  <div role="group" aria-label="Post format" className="mb-5 flex gap-2">
+                    {["Instagram", "TikTok"].map(name => (
+                      <button key={name} type="button" aria-pressed={platform === name} onClick={() => setPlatform(name)}
+                        className={"rounded-full border px-4 py-2 text-xs font-medium " + (platform === name ? "bg-ink text-paper border-ink" : "bg-surface text-ink border-paper-line")}>
+                        {name} {name === "Instagram" ? "1:1" : "9:16"}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {category === "Diagrams" && (
                   <div className="mb-4 sm:mb-6">
                     <h3 className="sr-only">Color palette</h3>
@@ -394,9 +409,13 @@ export function TemplatePicker({ explainerId, current = "swiss-poster", colors, 
 }
 
 function humanizeTemplateId(id: TemplateId): string {
+  const [platform, key] = id.split("-");
+  if ((platform === "instagram" || platform === "tiktok") && key in POSTERS) {
+    return POSTERS[key as keyof typeof POSTERS] + (platform === "instagram" ? " · Instagram" : " · TikTok");
+  }
   return id
     .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => word === "tiktok" ? "TikTok" : word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
 
@@ -460,6 +479,7 @@ function TemplateSection({
 
 /** Keep the palette controls easy to reach on narrow screens. */
 const CATEGORY_ORDER: string[] = [
+  "Social",
   "Diagrams",
   "Default",
   "Modern",
@@ -619,6 +639,8 @@ function LiveTemplatePreview({
   templateId: TemplateId;
   eager: boolean;
 }) {
+  const format = preferredFormat(templateId);
+  const { w, h } = EXPORT_DIMENSIONS[format];
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.25);
   const [loaded, setLoaded] = useState(false);
@@ -626,19 +648,19 @@ function LiveTemplatePreview({
   useEffect(() => {
     const element = frameRef.current;
     if (!element) return;
-    const update = () => setScale(element.clientWidth / 1080);
+    const update = () => setScale(element.clientWidth / h);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [h]);
 
-  const src = `/api/explainers/${encodeURIComponent(explainerId)}/panels/${encodeURIComponent(sectionId)}/template-html?format=square&template=${encodeURIComponent(templateId)}`;
+  const src = `/api/explainers/${encodeURIComponent(explainerId)}/panels/${encodeURIComponent(sectionId)}/template-html?format=${format}&template=${encodeURIComponent(templateId)}`;
   return (
     <div
       ref={frameRef}
       data-template-preview-state={loaded ? "ready" : "loading"}
-      className={loaded ? "absolute inset-0" : "absolute inset-0 bg-paper-soft"}
+      className={loaded && format === "square" ? "absolute inset-0" : "absolute inset-0 bg-paper-soft"}
     >
       {!loaded ? (
         <div className="absolute inset-0 grid place-items-center">
@@ -659,10 +681,10 @@ function LiveTemplatePreview({
           )
         }
         className={
-          "pointer-events-none absolute left-0 top-0 bg-white h-[1080px] w-[1080px] origin-top-left border-0 " +
+          "pointer-events-none absolute top-0 bg-white origin-top-left border-0 " +
           (loaded ? "opacity-100" : "opacity-0")
         }
-        style={{ transform: `scale(${scale})` }}
+        style={{ width: w, height: h, left: (h - w) * scale / 2, transform: `scale(${scale})` }}
       />
     </div>
   );
@@ -689,6 +711,7 @@ function specimenLabel(category: string): string {
   const labels: Record<string, string> = {
     Default: "Readopp original",
     Modern: "Digital system",
+    Social: "Social post",
     Editorial: "Print edition",
     Reader: "Reading artifact",
     Technical: "Technical document",

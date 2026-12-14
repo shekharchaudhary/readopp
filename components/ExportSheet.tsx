@@ -1,11 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ExportFormat } from "@/lib/export/dimensions";
-import { EXPORT_DIMENSIONS } from "@/lib/export/dimensions";
-import type { VideoFormat, VideoPreset } from "@/lib/export/buildVideoHtml";
-import { VIDEO_DIMENSIONS } from "@/lib/export/buildVideoHtml";
-import type { Explainer, SocialPack } from "@/lib/shared/schemas";
+import { useCallback, useEffect, useState } from "react";
+import { EXPORT_DIMENSIONS, VIDEO_DIMENSIONS, type ExportFormat, type VideoFormat, type VideoPreset } from "@/lib/export/dimensions";
+import { preferredFormat } from "@/lib/shared/socialTemplates";
+import type { Explainer, SocialPack, TemplateId } from "@/lib/shared/schemas";
 
 type Mode = "image" | "video" | "caption";
 
@@ -52,6 +50,7 @@ interface VideoResultPayload {
 }
 
 interface Props {
+  template?: TemplateId;
   open: boolean;
   onClose: () => void;
   explainerId: string;
@@ -68,6 +67,7 @@ const IMAGE_FORMATS: ExportFormat[] = ["square", "vertical", "landscape"];
 const VIDEO_FORMATS: VideoFormat[] = ["vertical", "square"];
 
 export function ExportSheet({
+  template,
   open,
   onClose,
   explainerId,
@@ -83,7 +83,6 @@ export function ExportSheet({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImageResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoResultPayload | null>(null);
-  const autoPreviewKey = useRef<string | null>(null);
 
   const generateImage = useCallback(
     async (fmt: ExportFormat, signal?: AbortSignal) => {
@@ -120,20 +119,15 @@ export function ExportSheet({
       setResult(null);
       setVideoResult(null);
       setError(null);
-      setFormat("square");
-      setVideoFormat("vertical");
+      const initialFormat = preferredFormat(template);
+      setFormat(initialFormat);
+      setVideoFormat(template?.startsWith("instagram-") ? "square" : "vertical");
       setVideoPreset("native");
       setMode("image");
-      const previewKey = `${explainerId}:${panelId ?? "all"}`;
-      if (autoPreviewKey.current !== previewKey) {
-        autoPreviewKey.current = previewKey;
-        void generateImage("square", controller.signal);
-      }
-    } else {
-      autoPreviewKey.current = null;
+      void generateImage(initialFormat, controller.signal);
     }
     return () => controller.abort();
-  }, [explainerId, generateImage, open, panelId]);
+  }, [explainerId, generateImage, open, panelId, template]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -250,7 +244,7 @@ export function ExportSheet({
             {mode === "image"
               ? "Pick a format. We render a PNG at exact dimensions."
               : mode === "video"
-              ? "Create a captioned, hook-led MP4 for LinkedIn, Reels, and Shorts."
+              ? "Choose a format to render an MP4 for TikTok, Instagram, LinkedIn or Shorts."
               : "Caption, hashtags, accessible alt text, and a source-grounded LinkedIn poll."}
           </p>
         </div>

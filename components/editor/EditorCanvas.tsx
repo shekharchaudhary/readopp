@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { svgToExcalidrawElements } from "@/lib/editor/svgToExcalidraw";
-import { markCanvasOverride } from "@/lib/templates/canvasOverride";
+import { markCanvasOverride } from "@/lib/shared/canvasFlags";
 import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 
 /**

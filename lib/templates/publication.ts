@@ -164,19 +164,19 @@ function adaptivePage(p: Page, input: PanelRenderInput, identity: Identity) {
   return true;
 }
 
-export function publication(identity: Identity, draw: (page: Page) => void): TemplateDef {
+export function publication(identity: Identity, draw: (page: Page) => void, options?: { adaptive?: boolean; css?: () => string }): TemplateDef {
   function compose(input: PanelRenderInput | AttributionRenderInput) {
     const { w, h } = EXPORT_DIMENSIONS[input.format];
     const theme = resolveColors(identity.preview, storyColors(input.explainer, identity.id),
       "panel" in input ? input.panel.themeColor : undefined);
     const page = new Page(w, h, theme, copyFor(input));
-    if (!("panel" in input) || !adaptivePage(page, input, identity)) draw(page);
+    if (options?.adaptive === false || !("panel" in input) || !adaptivePage(page, input, identity)) draw(page);
     return page;
   }
 
   async function render(input: PanelRenderInput | AttributionRenderInput) {
     const { w, h, theme, shapes, copy } = compose(input);
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>html,body{margin:0;width:${w}px;height:${h}px;background:${theme.background};overflow:hidden}svg{display:block}</style></head><body>${colorDiagramSvg(shapes, w, h, copy.heading)}</body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><style>html,body{margin:0;width:${w}px;height:${h}px;background:${theme.background};overflow:hidden}svg{display:block}${options?.css?.() ?? ""}</style></head><body>${colorDiagramSvg(shapes, w, h, copy.heading)}</body></html>`;
   }
 
   return {

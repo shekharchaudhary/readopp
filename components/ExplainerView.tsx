@@ -11,7 +11,7 @@ import { ColorStudio } from "./ColorStudio";
 import { TemplatedPanelPreview } from "./TemplatedPanelPreview";
 import { notifyLibrarySaved } from "@/lib/shared/libraryUpdates";
 import { storyColors, templateDefaults, type ColorDefaults, type StoryColors } from "@/lib/shared/storyColors";
-import { isCanvasOverride } from "@/lib/templates/canvasOverride";
+import { isCanvasOverride } from "@/lib/shared/canvasFlags";
 import type {
   Explainer,
   PanelPatch,
@@ -388,6 +388,7 @@ export function ExplainerView({
       {!canExport && <PermalinkVisitorFooter />}
 
       <ExportSheet
+        template={activeTemplate}
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         explainerId={explainer.id}

@@ -14,7 +14,8 @@ import {
   stashPreIngested,
 } from "@/lib/pipeline/preIngested";
 import { ANON_FREE_LIMIT, quotaFor } from "@/lib/quota";
-import { AudienceLevelSchema, BrandStyleSchema, PublishingGoalSchema, VoiceProfileIdSchema } from "@/lib/shared/schemas";
+import { designCacheKey } from "@/lib/shared/socialTemplates";
+import { SocialTemplateSchema, AudienceLevelSchema, BrandStyleSchema, PublishingGoalSchema, VoiceProfileIdSchema } from "@/lib/shared/schemas";
 import {
   completeJob,
   createJob,
@@ -93,6 +94,9 @@ export async function POST(req: Request) {
   }
   const goal = PublishingGoalSchema.safeParse(goalRaw);
   if (!goal.success) return NextResponse.json({ error: "Invalid publishingGoal." }, { status: 400 });
+  const template = SocialTemplateSchema.optional().safeParse(form.get("socialTemplate") ?? undefined);
+  if (!template.success) return NextResponse.json({ error: "Invalid social template." }, { status: 400 });
+  const socialTemplate = template.data;
   const voice = VoiceProfileIdSchema.safeParse(voiceRaw);
   if (!voice.success) return NextResponse.json({ error: "Invalid voiceProfileId." }, { status: 400 });
 
@@ -131,10 +135,10 @@ export async function POST(req: Request) {
   const fakeUrl = `upload://${filename}`;
   // Cache key is file-content based, so re-uploading the same document at the same
   // audience level + style hits the cache regardless of filename.
-  const cacheKey = `document:${uploadType}:${hash}:${audience.data}:${style.data}:${goal.data}:${voice.data}`;
+  const cacheKey = designCacheKey(`document:${uploadType}:${hash}:${audience.data}:${style.data}:${goal.data}:${voice.data}`, socialTemplate);
 
   // Cache short-circuit (same per-user as URL flow).
-  const cached = await findCachedExplainer(userId, cacheKey);
+  const cached = await findCachedExplainer(userId, cacheKey, socialTemplate);
 
   if (!cached) {
     const quota = await quotaFor(userId, isAnonymous);
@@ -156,6 +160,7 @@ export async function POST(req: Request) {
     style: style.data,
     publishingGoal: goal.data,
     voiceProfileId: voice.data,
+    socialTemplate,
     userId,
     cacheKey,
   });

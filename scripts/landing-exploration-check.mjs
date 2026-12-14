@@ -18,7 +18,8 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     await page.route("**/api/quota", route => route.fulfill({ json: { blocked: false, isAnonymous: true, max: null } }));
     await page.route("**/api/jobs**", route => {
-      requests.push(route.request().postDataJSON());
+      const req = route.request();
+      requests.push(req.url().endsWith("/upload") ? req.postData() : req.postDataJSON());
       return route.fulfill({ status: 503, json: { error: "Test server unavailable." } });
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
@@ -46,6 +47,12 @@ try {
     await page.waitForFunction(() => location.hash === "#try");
     const url = page.getByRole("textbox", { name: "Paste a public link" });
     await url.fill("https://example.org/reading");
+    assert.equal(await button("Auto").getAttribute("aria-pressed"), "true");
+    await button("Instagram").click();
+    assert.equal(await button("Instagram").getAttribute("aria-pressed"), "true");
+    const styles = page.getByRole("combobox", { name: "Post style" });
+    assert.equal(await styles.locator("option").count(), 21);
+    await styles.selectOption("instagram-leap");
     await button("Notion").click();
     await page.getByLabel("Shared Notion link").fill("https://example.org/incorrect");
     await button("Create story →").click();
@@ -62,6 +69,18 @@ try {
     assert.equal(requests[0].url, "https://example.org/reading");
     assert.equal(requests[0].publishingGoal, "start_discussion");
     assert.equal(requests[0].audienceLevel, "technical");
+    assert.equal(requests[0].socialTemplate, "instagram-leap");
+    await button("TikTok").click();
+    assert.equal(await styles.inputValue(), "tiktok-leap");
+    await styles.selectOption("tiktok-trail");
+    await page.locator('input[type="file"]').setInputFiles({ name: "sample.txt", mimeType: "text/plain", buffer: Buffer.from("Sample notes") });
+    await page.waitForFunction(() => document.querySelector(".interactive-source").ariaBusy === "false");
+    assert.match(requests[1], /name="socialTemplate"\s+tiktok-trail/);
+    await button("Auto").click();
+    await button("Create story →").click();
+    await page.waitForFunction(() => document.querySelector(".interactive-source").ariaBusy === "false");
+    assert.equal(requests.length, 3);
+    assert.ok(!("socialTemplate" in requests[2]));
     await page.locator('input[type="file"]').setInputFiles({ name: "sample.csv", mimeType: "text/csv", buffer: Buffer.from("a,b") });
     await page.getByRole("alert").filter({ hasText: "Upload a PDF" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -103,7 +122,7 @@ try {
     assert.equal(await demo.locator(".demo-cover").getAttribute("data-theme"), "Dusk");
     await button("← Back").click();
     assert.equal(await headline.inputValue(), "One page at a time.");
-    assert.equal(requests.length, 1);
+    assert.equal(requests.length, 3);
     assert.deepEqual(errors, []);
     console.log(width, "story navigation, source validation, brief, gallery, walkthrough and keyboard controls passed");
     await page.close();
