@@ -225,118 +225,6 @@ body {
 @keyframes library-card-enter {
   to { opacity: 1; transform: translateY(0); }
 }
-.plan-card {
-  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 320ms ease;
-}
-.plan-card:hover {
-  transform: translateY(-6px) rotate(-0.35deg);
-  box-shadow: 0 28px 60px -30px rgb(72 72 72 / 0.65);
-}
-.pricing-stage {
-  position: relative;
-  isolation: isolate;
-}
-.pricing-stage::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: 34rem;
-  height: 34rem;
-  right: -12rem;
-  top: -16rem;
-  border: 1px solid rgb(155 100 181 / 0.16);
-  border-radius: 42% 58% 51% 49%;
-  animation: pricing-orbit 16s ease-in-out infinite alternate;
-}
-.pricing-card {
-  position: relative;
-  overflow: hidden;
-}
-.pricing-card::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #cce68a, transparent);
-  transform: translateX(-100%);
-  animation: pricing-scan 4.8s ease-in-out infinite;
-}
-.cadence-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.cadence-track::before,
-.cadence-progress {
-  content: "";
-  position: absolute;
-  top: 0.31rem;
-  left: 12.5%;
-  right: 12.5%;
-  height: 1px;
-}
-.cadence-track::before {
-  background: rgb(255 255 255 / 0.16);
-}
-.cadence-progress {
-  background: #cce68a;
-  transform: scaleX(0);
-  transform-origin: left;
-  animation: cadence-flow 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.cadence-week {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  justify-items: center;
-  gap: 0.55rem;
-  color: rgb(255 255 255 / 0.45);
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.cadence-dot {
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 2px solid #484848;
-  border-radius: 999px;
-  background: #cce68a;
-  box-shadow: 0 0 0 1px rgb(204 230 138 / 0.4);
-  animation: cadence-pulse 3.6s ease-in-out infinite;
-  animation-delay: calc(var(--week) * 0.34s);
-}
-.pricing-feature {
-  transition: color 220ms ease, transform 220ms ease;
-}
-.pricing-feature:hover {
-  color: white;
-  transform: translateX(3px);
-}
-.pricing-arrow {
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.pricing-cta:hover .pricing-arrow {
-  transform: translateX(6px);
-}
-
-@keyframes pricing-orbit {
-  from { transform: rotate(0deg) translate3d(0, 0, 0); }
-  to { transform: rotate(18deg) translate3d(-22px, 20px, 0); }
-}
-@keyframes pricing-scan {
-  0%, 18% { transform: translateX(-100%); opacity: 0; }
-  34%, 58% { opacity: 1; }
-  76%, 100% { transform: translateX(100%); opacity: 0; }
-}
-@keyframes cadence-flow {
-  0%, 12% { transform: scaleX(0); opacity: 0.3; }
-  72%, 100% { transform: scaleX(1); opacity: 1; }
-}
-@keyframes cadence-pulse {
-  0%, 20%, 100% { transform: scale(0.78); opacity: 0.45; }
-  38%, 70% { transform: scale(1); opacity: 1; }
-}
 .brand-mark {
   transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     border-radius 300ms ease;
@@ -367,11 +255,7 @@ a:hover > .brand-mark {
   .landing-enter,
   .hero-kicker::before,
   .hero-squiggle path,
-  .library-card,
-  .pricing-stage::before,
-  .pricing-card::before,
-  .cadence-progress,
-  .cadence-dot {
+  .library-card {
     animation: none;
   }
   .landing-enter { opacity: 1; }
@@ -379,7 +263,6 @@ a:hover > .brand-mark {
   .hero-squiggle path { stroke-dashoffset: 0; }
   .hero-composer:hover,
   .hero-composer:focus-within,
-  .plan-card:hover,
   a:hover > .brand-mark {
     transform: none;
   }

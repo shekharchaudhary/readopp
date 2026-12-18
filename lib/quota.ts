@@ -1,62 +1,38 @@
-import { countExplainersByUser } from "./store";
-import { PRO_FEATURES_ENABLED } from "./featureFlags";
-
-/**
- * Free generations granted to an anonymous user before they have to sign in.
- * Permanent users (logged in via Google etc.) get unlimited generations for
- * now — paid tiers can layer on later.
- */
-export const ANON_FREE_LIMIT = 3;
+import { getAdminSupabase } from "./supabase/server";
+import { planForUser, type ProductPlan } from "./entitlements";
+import { STORY_LIMITS } from "./shared/plans";
 
 export interface QuotaState {
-  /** Whether the current user is anonymous (Supabase auth.users.is_anonymous). */
   isAnonymous: boolean;
-  /** Generations this user has consumed. */
+  plan: ProductPlan;
   used: number;
-  /** Maximum for the user's current tier. `null` = unlimited. */
-  max: number | null;
-  /** `max - used`, clamped at 0. `null` = unlimited. */
-  remaining: number | null;
-  /** True iff the user has hit their cap and the next generation is blocked. */
+  max: number;
+  remaining: number;
   blocked: boolean;
 }
 
-/**
- * Resolve the quota state for the *current* request. Triggers an anonymous
- * sign-in if there's no session, so the result always has a real user.
- *
- * The caller passes `userId` (already resolved upstream) so we don't double
- * round-trip Supabase auth. Pass `isAnonymous` from the same auth call.
- */
-export async function quotaFor(
-  userId: string,
-  isAnonymous: boolean
-): Promise<QuotaState> {
-  if (!PRO_FEATURES_ENABLED) {
-    return {
-      isAnonymous,
-      used: 0,
-      max: null,
-      remaining: null,
-      blocked: false,
-    };
-  }
-  if (!isAnonymous) {
-    return {
-      isAnonymous: false,
-      used: 0,
-      max: null,
-      remaining: null,
-      blocked: false,
-    };
-  }
-  const used = await countExplainersByUser(userId);
-  const remaining = Math.max(0, ANON_FREE_LIMIT - used);
-  return {
-    isAnonymous: true,
-    used,
-    max: ANON_FREE_LIMIT,
-    remaining,
-    blocked: used >= ANON_FREE_LIMIT,
-  };
+export function monthStart(now = new Date()) {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+}
+
+export async function quotaFor(userId: string, isAnonymous: boolean): Promise<QuotaState> {
+  const plan = await planForUser(userId, isAnonymous);
+  const { count, error } = await getAdminSupabase().from("jobs")
+    .select("id", { count: "exact", head: true }).eq("user_id", userId)
+    .gte("created_at", monthStart()).not("pipeline_state->>storyLimit", "is", null).neq("status", "failed");
+  if (error || count === null) throw new Error("Cannot read monthly usage");
+  return monthlyUsage(plan, isAnonymous, count);
+}
+
+export function monthlyUsage(plan: ProductPlan, isAnonymous: boolean, used: number): QuotaState {
+  const max = STORY_LIMITS[plan];
+  return { plan, isAnonymous, used, max, remaining: Math.max(0, max - used), blocked: used >= max };
+}
+
+export function limitResponse(quota: QuotaState) {
+  return Response.json({
+    error: quota.plan === "pro" ? "pro_limit_reached" : "free_limit_reached",
+    message: `You've used all ${quota.max} stories this month.`,
+    quota,
+  }, { status: 402 });
 }

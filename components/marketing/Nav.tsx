@@ -7,8 +7,6 @@ import { AuthMenu } from "@/components/AuthMenu";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getBrowserSupabase } from "@/lib/supabase/client";
 
-import { PRO_FEATURES_ENABLED } from "@/lib/featureFlags";
-
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
@@ -74,17 +72,15 @@ export function Nav() {
           >
             How it works
           </a>
-          <a href="/samples#diagrams" className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink lg:inline-block">
+          <a href="/samples#diagrams" className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[1140px]:inline-block">
             Color palettes
           </a>
-          {PRO_FEATURES_ENABLED && (
           <Link
             href="/pricing"
-            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink lg:inline-block"
+            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[900px]:inline-block"
           >
             Pricing
           </Link>
-          )}
           {signedIn && (
             <Link
               href="/library"

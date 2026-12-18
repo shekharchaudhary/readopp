@@ -1042,6 +1042,7 @@ export const JobSchema = z.object({
   error: JobErrorSchema.optional(),
   editorialBrief: EditorialBriefSchema.optional(),
   pipelineState: z.object({
+    storyLimit: z.number().int().positive().optional(),
     socialTemplate: SocialTemplateSchema.optional(),
     // Source data arrives at the brief checkpoint, after the initial request.
     article: CleanArticleSchema.optional(),

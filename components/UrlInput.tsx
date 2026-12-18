@@ -74,6 +74,7 @@ const GOAL_OPTIONS: { value: PublishingGoal; label: string; hint: string }[] = [
 ];
 
 interface Quota {
+  plan: "free" | "pro";
   isAnonymous: boolean;
   used: number;
   max: number | null;
@@ -111,7 +112,7 @@ export function UrlInput() {
     fetch("/api/quota", { cache: "no-store" })
       .then((r) => r.json())
       .then((q: Quota) => {
-        if (!cancelled) setQuota(q);
+        if (!cancelled && typeof q.blocked === "boolean") setQuota(q);
       })
       .catch(() => {
         // Quota is decorative — don't surface a network error here.
@@ -470,21 +471,27 @@ export function UrlInput() {
         <ApproachingLimitNudge quota={quota} />
       )}
 
+      {!blocked && quota && !quota.isAnonymous && quota.max !== null && (
+        <p className="text-center text-xs text-ink-soft">
+          {quota.used} of {quota.max} {quota.plan === "free" ? "free " : ""}stories used this month ·{" "}
+          <a href="/pricing" className="font-semibold underline">{quota.plan === "pro" ? "Manage Pro" : "Explore Pro"}</a>
+        </p>
+      )}
       {!blocked && quota?.isAnonymous && quota.max !== null && (
         <p className="text-center text-xs text-ink-muted">
           {quota.used === 0 ? (
             <>
               <span className="font-mono tabular-nums text-ink-soft">
-                {quota.max} free generations
+                {quota.max} free stories each month
               </span>{" "}
-              available — no sign-in needed
+              · No sign-in needed
             </>
           ) : (
             <>
               <span className="font-mono tabular-nums text-ink-soft">
                 {quota.used} of {quota.max}
               </span>{" "}
-              free generations used
+              free stories used this month
             </>
           )}
         </p>
@@ -577,15 +584,22 @@ function BlockedPanel({ quota }: { quota: Quota }) {
       setBusy(false);
     }
   }
+  if (!quota.isAnonymous) {
+    return <div role="status" className="rounded-xl bg-paper-soft p-4 text-sm text-ink-soft">
+      You’ve used all {quota.max} stories this month. Your limit resets on the first of next month (UTC).{" "}
+      <a className="font-semibold underline" href={quota.plan === "pro" ? "/library" : "/pricing"}>
+        {quota.plan === "pro" ? "Open your library" : "View plans"}
+      </a>
+    </div>;
+  }
   return (
     <div className="space-y-3 rounded-lg border border-paper-line bg-paper-soft p-4">
       <div>
         <p className="text-sm font-medium text-ink">
-          You&rsquo;ve used your {quota.max} free generations.
+          You&rsquo;ve used your {quota.max} free stories this month.
         </p>
         <p className="mt-1 text-xs text-ink-muted">
-          Sign in with Google to keep generating — your existing stories
-          stay attached to your account.
+          Your limit resets on the first of next month (UTC). Sign in to save your work or <a href="/pricing" className="underline">view plans</a>.
         </p>
       </div>
       <button
@@ -632,7 +646,7 @@ function ApproachingLimitNudge({ quota }: { quota: Quota }) {
     <div className="flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-accent-deep">
-          {remaining === 1 ? "1 free generation left" : `${remaining} free generations left`}
+          {remaining === 1 ? "1 free story left" : `${remaining} free stories left`}
         </p>
         <p className="mt-0.5 text-xs text-ink-soft">
           Sign in with Google to save what you&rsquo;ve made — they&rsquo;ll stay

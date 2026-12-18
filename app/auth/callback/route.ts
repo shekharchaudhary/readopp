@@ -44,6 +44,9 @@ export async function GET(request: NextRequest) {
       // table-row type is inferred as `never`. Payload shape is verified
       // by the migration (user_id uuid).
       const payload = { user_id: newUserId } as unknown as never;
+      // Keep this month's usage when an anonymous reader signs in to save drafts.
+      await admin.from("jobs").update(payload).eq("user_id", claimFrom)
+        .not("pipeline_state->>storyLimit", "is", null);
       await admin
         .from("explainers")
         .update(payload)

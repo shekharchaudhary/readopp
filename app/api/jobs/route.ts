@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { designCacheKey } from "@/lib/shared/socialTemplates";
 import { CreateJobRequestSchema } from "@/lib/shared/schemas";
-import { createJob, findCachedExplainer, cacheKeyFor, completeJob } from "@/lib/store";
+import { findCachedExplainer, cacheKeyFor, completeJob } from "@/lib/store";
 import { enqueueJob } from "@/lib/pipeline/runner";
 import "@/lib/pipeline/registerRunner";
 import { isApiKeyConfigured } from "@/lib/anthropic";
 import { getOrCreateUser } from "@/lib/supabase/server";
-import { ANON_FREE_LIMIT, quotaFor } from "@/lib/quota";
+import { startStoryJob } from "@/lib/startStoryJob";
 import { trackProductEvent } from "@/lib/analytics";
 
 export const runtime = "nodejs";
@@ -63,23 +63,8 @@ export async function POST(req: Request) {
   const key = designCacheKey(cacheKeyFor(url, audienceLevel, style, publishingGoal, voiceProfileId), socialTemplate);
   const cached = await findCachedExplainer(userId, key, socialTemplate);
 
-  if (!cached) {
-    // Block anonymous users who have already used their free generations.
-    // Cache hits are exempt — re-pasting the same URL doesn't burn a credit.
-    const quota = await quotaFor(userId, isAnonymous);
-    if (quota.blocked) {
-      return NextResponse.json(
-        {
-          error: "free_limit_reached",
-          message: `You've used your ${ANON_FREE_LIMIT} free generations. Sign in to keep generating.`,
-          quota,
-        },
-        { status: 402 }
-      );
-    }
-  }
-
-  const job = await createJob({ url, audienceLevel, style, publishingGoal, voiceProfileId, userId, socialTemplate, cacheKey: key });
+  const job = await startStoryJob(isAnonymous, !!cached, { url, audienceLevel, style, publishingGoal, voiceProfileId, userId, socialTemplate, cacheKey: key });
+  if (job instanceof Response) return job;
   void trackProductEvent({ userId, name: "job_started", properties: { audienceLevel, style, publishingGoal, cached: Boolean(cached), sourceType: "url" } });
 
   if (cached) {

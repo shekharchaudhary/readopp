@@ -8,6 +8,8 @@ import { UrlInput } from "@/components/UrlInput";
 import { Footer } from "@/components/marketing/Footer";
 import { HowItWorksShowcase } from "@/components/marketing/HowItWorksShowcase";
 import { Nav } from "@/components/marketing/Nav";
+import { Pricing } from "@/components/marketing/Pricing";
+import { PRO_FEATURES_ENABLED } from "@/lib/featureFlags";
 import "./landing.css";
 
 export default function HomePage() {
@@ -45,6 +47,7 @@ export default function HomePage() {
         </section>
 
         <TemplateSampler />
+        <Pricing preview={!PRO_FEATURES_ENABLED} />
         <section className="landing-end">
           <div className="landing-inner flex flex-wrap items-center justify-between gap-6">
             <h2>What idea will you share?</h2>

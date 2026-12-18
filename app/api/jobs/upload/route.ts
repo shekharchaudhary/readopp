@@ -13,12 +13,11 @@ import {
   stashPendingPdf,
   stashPreIngested,
 } from "@/lib/pipeline/preIngested";
-import { ANON_FREE_LIMIT, quotaFor } from "@/lib/quota";
+import { startStoryJob } from "@/lib/startStoryJob";
 import { designCacheKey } from "@/lib/shared/socialTemplates";
 import { SocialTemplateSchema, AudienceLevelSchema, BrandStyleSchema, PublishingGoalSchema, VoiceProfileIdSchema } from "@/lib/shared/schemas";
 import {
   completeJob,
-  createJob,
   findCachedExplainer,
 } from "@/lib/store";
 import { getOrCreateUser } from "@/lib/supabase/server";
@@ -140,21 +139,7 @@ export async function POST(req: Request) {
   // Cache short-circuit (same per-user as URL flow).
   const cached = await findCachedExplainer(userId, cacheKey, socialTemplate);
 
-  if (!cached) {
-    const quota = await quotaFor(userId, isAnonymous);
-    if (quota.blocked) {
-      return NextResponse.json(
-        {
-          error: "free_limit_reached",
-          message: `You've used your ${ANON_FREE_LIMIT} free generations. Sign in to keep generating.`,
-          quota,
-        },
-        { status: 402 }
-      );
-    }
-  }
-
-  const job = await createJob({
+  const job = await startStoryJob(isAnonymous, !!cached, {
     url: fakeUrl,
     audienceLevel: audience.data,
     style: style.data,
@@ -164,6 +149,7 @@ export async function POST(req: Request) {
     userId,
     cacheKey,
   });
+  if (job instanceof Response) return job;
   void trackProductEvent({ userId, name: "job_started", properties: { audienceLevel: audience.data, style: style.data, publishingGoal: goal.data, cached: Boolean(cached), sourceType: uploadType } });
 
   if (cached) {

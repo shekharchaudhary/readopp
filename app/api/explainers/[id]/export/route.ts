@@ -1,4 +1,5 @@
 import { templateColors } from "@/lib/templates/templateColors";
+import { PRO_FEATURES_ENABLED } from "@/lib/featureFlags";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -84,7 +85,7 @@ export async function POST(
   if (!canUseTemplate(entitlement.plan, explainer.template ?? DEFAULT_TEMPLATE_ID)) {
     return NextResponse.json(proRequired("Exports with this premium template"), { status: 402 });
   }
-  if (entitlement.plan !== "pro" && (format !== "square" || !panelId)) {
+  if (PRO_FEATURES_ENABLED && entitlement.plan !== "pro" && (format !== "square" || !panelId)) {
     return NextResponse.json(proRequired(format !== "square" ? `${format} exports` : "Whole-carousel exports"), { status: 402 });
   }
   if (!isExportFormat(format)) {

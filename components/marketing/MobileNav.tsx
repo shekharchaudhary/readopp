@@ -24,6 +24,7 @@ export function MobileNav({ signedIn }: { signedIn: boolean }) {
       <a href="/#templates" className="mobile-nav-link">Templates</a>
       <a href="/#how-it-works" className="mobile-nav-link">How it works</a>
       <a href="/samples#diagrams" className="mobile-nav-link">Color palettes</a>
+      <Link href="/pricing" className="mobile-nav-link">Pricing</Link>
       <Link href="/samples" className="mobile-nav-link">Example stories</Link>
       {signedIn && <><Link href="/library" className="mobile-nav-link">Your library</Link><Link href="/brand" className="mobile-nav-link">Brand settings</Link></>}
     </div>}

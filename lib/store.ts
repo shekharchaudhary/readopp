@@ -89,7 +89,10 @@ function rowToJob(row: JobRow): Job & { userId: string } {
   };
 }
 
+export class StoryLimitError extends Error {}
+
 export async function createJob(input: {
+  storyLimit?: number | null;
   url: string;
   audienceLevel: AudienceLevel;
   userId: string;
@@ -113,7 +116,9 @@ export async function createJob(input: {
     publishing_goal: publishingGoal,
     voice_profile_id: voiceProfileId,
     status: "queued",
-    ...(input.socialTemplate && { pipeline_state: { socialTemplate: input.socialTemplate } }),
+    ...((input.storyLimit != null || input.socialTemplate) && {
+      pipeline_state: { storyLimit: input.storyLimit, socialTemplate: input.socialTemplate },
+    }),
     cache_key:
       input.cacheKey ?? designCacheKey(cacheKeyFor(input.url, input.audienceLevel, style, publishingGoal, voiceProfileId), input.socialTemplate),
     progress: [],
@@ -124,6 +129,7 @@ export async function createJob(input: {
     .insert(row)
     .select("*")
     .maybeSingle();
+  if (error?.code === "RP402") throw new StoryLimitError();
   if (error || !data) {
     throw new Error(`Failed to create job: ${error?.message ?? "no row"}`);
   }
@@ -241,6 +247,10 @@ export async function completeJob(
   });
   return updateJob(id, {
     status: "completed",
+    // A second request can populate the cache between enqueue and execution.
+    ...(job.pipelineState?.storyLimit && explainer.jobId !== id && {
+      pipelineState: { ...job.pipelineState, storyLimit: undefined },
+    }),
     explainerId: explainer.id,
     explainer,
   });
@@ -776,21 +786,6 @@ export async function deletePanelScene(input: {
   if (error) {
     throw new Error(`Failed to delete panel scene: ${error.message}`);
   }
-}
-
-/**
- * Number of explainers a user has generated. Used by the Phase 3b free-tier
- * gate. Cache-hit reuses don't insert rows, so this naturally measures
- * unique generations (not page reloads or re-shares).
- */
-export async function countExplainersByUser(userId: string): Promise<number> {
-  const admin = getAdminSupabase();
-  const { count, error } = await admin
-    .from("explainers")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
-  if (error) return 0;
-  return count ?? 0;
 }
 
 /**

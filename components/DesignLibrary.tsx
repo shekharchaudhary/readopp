@@ -89,10 +89,11 @@ export function DesignComparison({ pair, change, panels, options, explainerId, c
               </select>
               <TemplatedPanelPreview key={id + draft + panel.sectionId} explainerId={explainerId}
                 sectionId={panel.sectionId} templateId={id} cacheKey={id} draftColors={draft} previewTemplate />
+              {opt.locked ? <a href="/pricing" className={"block text-center " + primary}>Unlock with Pro →</a> :
               <button type="button" className={"w-full " + (applied ? button : primary)}
-                disabled={busy || applied || opt.locked} onClick={() => onPick(id, colors)}>
-                {applied ? "Current design" : opt.locked ? "Pro template" : copyOnly ? "Save a copy" : "Apply design"}
-              </button>
+                disabled={busy || applied} onClick={() => onPick(id, colors)}>
+                {applied ? "Current design" : copyOnly ? "Save a copy" : "Apply design"}
+              </button>}
             </div>
           );
         })}

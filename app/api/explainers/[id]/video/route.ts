@@ -1,3 +1,4 @@
+import { PRO_FEATURES_ENABLED } from "@/lib/featureFlags";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { buildVideoHtml, isVideoFormat } from "@/lib/export/buildVideoHtml";
@@ -22,7 +23,7 @@ export async function POST(
   req: Request,
   { params }: { params: { id: string } }
 ) {
-  if ((await currentEntitlement()).plan !== "pro") return NextResponse.json(proRequired("Video exports"), { status: 402 });
+  if (PRO_FEATURES_ENABLED && (await currentEntitlement()).plan !== "pro") return NextResponse.json(proRequired("Video exports"), { status: 402 });
   let body: unknown;
   try {
     body = await req.json();
