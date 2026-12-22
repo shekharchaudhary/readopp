@@ -1,3 +1,4 @@
+import { LOCAL_MODE } from "./localMode";
 import { getAdminSupabase } from "./supabase/server";
 
 export type ProductEventName =
@@ -13,6 +14,7 @@ export async function trackProductEvent(input: {
   name: ProductEventName;
   properties?: Record<string, SafeValue>;
 }): Promise<void> {
+  if (LOCAL_MODE) return;
   const properties = Object.fromEntries(Object.entries(input.properties ?? {}).slice(0, 12).map(([key, value]) => [key.slice(0, 40), typeof value === "string" ? value.slice(0, 100) : value]));
   const { error } = await getAdminSupabase().from("product_events").insert({ user_id: input.userId ?? null, event_name: input.name, properties } as never);
   // Analytics must never break the product. Missing migration is tolerated.

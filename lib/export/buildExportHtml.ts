@@ -36,13 +36,6 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function siteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000"
-  );
-}
-
 async function qrSvg(
   target: string,
   size: number,
@@ -132,8 +125,6 @@ export async function buildPanelExportHtml(
   const heading = panel.heading?.trim() || explainer.title;
   const showOverline = Boolean(panel.heading?.trim());
 
-  const shareUrl = `${siteUrl()}/e/${explainer.id}`;
-  const qr = await qrSvg(shareUrl, L.qrSize, B.accent);
 
   return `<!doctype html>
 <html lang="en">
@@ -184,7 +175,7 @@ export async function buildPanelExportHtml(
         ? `<p class="caption">${escapeHtml(panel.caption)}</p>`
         : ""
     }
-    ${brandedFooter({ domain, L, B, qr, shareLabel: "scan to read all panels" })}
+    ${brandedFooter({ domain, L, B, qr: "", shareLabel: "visual story" })}
   </main>
 </body>
 </html>`;
@@ -211,13 +202,7 @@ export async function buildAttributionExportHtml(
   const B = brandTokens(brand);
   const domain = sourceLabel(explainer.url);
   const isUploadSource = explainer.url.startsWith("upload://");
-  // QR points to the SOURCE, not back to Readopp — this slide is "go read
-  // the original thing." Falls back to the Readopp explainer page when the
-  // source is an upload (no public URL to encode).
-  const qrTarget = isUploadSource
-    ? `${siteUrl()}/e/${explainer.id}`
-    : explainer.url;
-  const qr = await qrSvg(qrTarget, Math.round(L.qrSize * 2.4), B.accent);
+  const qr = isUploadSource ? "" : await qrSvg(explainer.url, Math.round(L.qrSize * 2.4), B.accent);
 
   return `<!doctype html>
 <html lang="en">
@@ -278,7 +263,7 @@ export async function buildAttributionExportHtml(
       }
       <div class="attribution-qr" aria-hidden="true">${qr}</div>
       <div class="attribution-cta">${
-        isUploadSource ? "Scan to view the explainer" : "Scan to read"
+        qr ? "Scan to read" : ""
       }</div>
     </div>
     ${brandedFooter({
@@ -309,8 +294,6 @@ export async function buildStackedExportHtml(
   const domain = sourceLabel(explainer.url);
   const panels = explainer.panels.slice(0, 4);
 
-  const shareUrl = `${siteUrl()}/e/${explainer.id}`;
-  const qr = await qrSvg(shareUrl, L.qrSize, B.accent);
 
   return `<!doctype html>
 <html lang="en">
@@ -365,8 +348,8 @@ export async function buildStackedExportHtml(
       domain,
       L,
       B,
-      qr,
-      shareLabel: `scan for full explainer · ${panels.length} of ${explainer.panels.length} panels shown`,
+      qr: "",
+      shareLabel: `${panels.length} of ${explainer.panels.length} panels shown`,
     })}
   </main>
 </body>

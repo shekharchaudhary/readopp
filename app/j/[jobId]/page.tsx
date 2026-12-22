@@ -146,8 +146,7 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
           ← New story
         </Link>
         <p className="text-base text-ink-soft">
-          That job ID doesn’t exist (or the dev server restarted — in-memory jobs
-          don’t survive a restart).
+          This story job couldn’t be found. Check your library for saved stories.
         </p>
       </main>
     );
@@ -185,7 +184,6 @@ export default function JobPage({ params }: { params: { jobId: string } }) {
         </div>
         {completed && scene.explainer && (
           <div className="flex shrink-0 flex-col items-end gap-2">
-            <CopyLinkButton explainerId={scene.explainer.id} />
             <TemplatePicker
               explainerId={scene.explainer.id}
               current={templateOverride ?? scene.explainer.template}
@@ -278,30 +276,6 @@ function UsageFooter({
       {inputTokens.toLocaleString()} in · {outputTokens.toLocaleString()} out ·{" "}
       {total.toLocaleString()} total tokens
     </footer>
-  );
-}
-
-function CopyLinkButton({ explainerId }: { explainerId: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/e/${explainerId}`
-      );
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // ignore
-    }
-  }
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      className="rounded-md border border-paper-line bg-surface px-3 py-2 text-sm text-ink-soft hover:border-ink-muted"
-    >
-      {copied ? "Copied" : "Copy link"}
-    </button>
   );
 }
 

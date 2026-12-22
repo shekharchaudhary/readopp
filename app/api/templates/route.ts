@@ -21,7 +21,8 @@ export const dynamic = "force-dynamic";
  * so the gallery can show them as "coming soon" placeholders.
  */
 export async function GET(req: Request) {
-  const entitlement = await currentEntitlement().catch(() => ({ plan: "free" as const, isAnonymous: true }));
+  const entitlement = await currentEntitlement().catch(() => null);
+  if (!entitlement) return NextResponse.json({ error: "Owner sign-in required." }, { status: 401 });
   const explainerId = new URL(req.url).searchParams.get("explainerId");
   const explainer = explainerId ? await getExplainer(explainerId) : undefined;
   const sourceJob = explainer

@@ -8,8 +8,6 @@ import { UrlInput } from "@/components/UrlInput";
 import { Footer } from "@/components/marketing/Footer";
 import { HowItWorksShowcase } from "@/components/marketing/HowItWorksShowcase";
 import { Nav } from "@/components/marketing/Nav";
-import { Pricing } from "@/components/marketing/Pricing";
-import { PRO_FEATURES_ENABLED } from "@/lib/featureFlags";
 import "./landing.css";
 
 export default function HomePage() {
@@ -24,7 +22,7 @@ export default function HomePage() {
                 <svg width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
                   <path d="M10 4C8 2 4 2 1 2v12q6 0 9 2 3-2 9-2V2q-6 0-9 2v12" strokeLinejoin="round"/>
                 </svg>
-                Visual storytelling with Readopp
+                Personal workspace
               </p>
               <CursorHeadline />
               <WaterfallText text={MARKETING_COPY.description} className="hero-summary landing-enter landing-enter-3 text-ink-soft" />
@@ -47,7 +45,6 @@ export default function HomePage() {
         </section>
 
         <TemplateSampler />
-        <Pricing preview={!PRO_FEATURES_ENABLED} />
         <section className="landing-end">
           <div className="landing-inner flex flex-wrap items-center justify-between gap-6">
             <h2>What idea will you share?</h2>

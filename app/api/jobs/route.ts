@@ -6,7 +6,7 @@ import { findCachedExplainer, cacheKeyFor, completeJob } from "@/lib/store";
 import { enqueueJob } from "@/lib/pipeline/runner";
 import "@/lib/pipeline/registerRunner";
 import { isApiKeyConfigured } from "@/lib/anthropic";
-import { getOrCreateUser } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/supabase/server";
 import { startStoryJob } from "@/lib/startStoryJob";
 import { trackProductEvent } from "@/lib/analytics";
 
@@ -14,6 +14,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const userId = await getCurrentUserId();
+  if (!userId) return NextResponse.json({ error: "Owner sign-in required." }, { status: 401 });
+
   let body: unknown;
   try {
     body = await req.json();
@@ -44,26 +47,10 @@ export async function POST(req: Request) {
 
   const { url, audienceLevel, style, publishingGoal, voiceProfileId, socialTemplate } = parsed.data;
 
-  // Anonymous sign-in if needed. Every job has an owner from this point on,
-  // even before the user signs in with a real identity.
-  let userId: string;
-  let isAnonymous: boolean;
-  try {
-    ({ userId, isAnonymous } = await getOrCreateUser());
-  } catch (e) {
-    return NextResponse.json(
-      { error: (e as Error).message },
-      { status: 500 }
-    );
-  }
-
-  // Cache-key short-circuit (per-user): if this user has already generated
-  // this exact (url + audience), reuse it without counting against the
-  // free-tier quota.
   const key = designCacheKey(cacheKeyFor(url, audienceLevel, style, publishingGoal, voiceProfileId), socialTemplate);
   const cached = await findCachedExplainer(userId, key, socialTemplate);
 
-  const job = await startStoryJob(isAnonymous, !!cached, { url, audienceLevel, style, publishingGoal, voiceProfileId, userId, socialTemplate, cacheKey: key });
+  const job = await startStoryJob({ url, audienceLevel, style, publishingGoal, voiceProfileId, userId, socialTemplate, cacheKey: key });
   if (job instanceof Response) return job;
   void trackProductEvent({ userId, name: "job_started", properties: { audienceLevel, style, publishingGoal, cached: Boolean(cached), sourceType: "url" } });
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { renderPanel } from "@/lib/pipeline/render";
-import { getExplainer } from "@/lib/store";
-import { getOrCreateUser, getServerSupabase } from "@/lib/supabase/server";
+import { getExplainer, getExplainerOwner, savePanels } from "@/lib/store";
+import { getOrCreateUser } from "@/lib/supabase/server";
 import { z } from "zod";
 import { regeneratePanelPlan } from "@/lib/agents/regeneratePanel";
 import { trackProductEvent } from "@/lib/analytics";
@@ -35,16 +35,11 @@ export async function POST(
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }
 
-  const supabase = getServerSupabase();
-  const { data: ownershipRow } = await supabase
-    .from("explainers")
-    .select("user_id")
-    .eq("id", params.id)
-    .maybeSingle();
-  if (!ownershipRow) {
+  const owner = await getExplainerOwner(params.id);
+  if (!owner) {
     return NextResponse.json({ error: "Explainer not found." }, { status: 404 });
   }
-  if ((ownershipRow as { user_id: string }).user_id !== userId) {
+  if (owner !== userId) {
     return NextResponse.json(
       { error: "You don't own this explainer." },
       { status: 403 }
@@ -105,23 +100,13 @@ export async function POST(
     plan: nextPlan,
     copyOverrides: undefined,
   };
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ panels: nextPanels })
-    .eq("id", params.id)
-    // Do not overwrite an edit/reorder that landed while the model was
-    // regenerating this panel (the call can take several seconds).
-    .eq("updated_at", explainer.updatedAt ?? explainer.createdAt)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) {
+  const refreshed = await savePanels(params.id, nextPanels, explainer.updatedAt ?? explainer.createdAt);
+  if (!refreshed) {
     return NextResponse.json(
-      { error: error?.message || "This explainer changed while the panel was regenerating. Review the latest version and try again." },
-      { status: error ? 500 : 409 }
+      { error: "This story changed during regeneration. Review the latest version and try again." },
+      { status: 409 }
     );
   }
-  // Re-fetch to return a clean Explainer shape via the existing helper.
-  const refreshed = await getExplainer(params.id);
   if (parsedBody.data.hint) void trackProductEvent({ userId, name: "panel_regenerated", properties: { visualType: nextPlan.visualType, publishingGoal: explainer.publishingGoal } });
   return NextResponse.json({ explainer: refreshed });
 }

@@ -84,16 +84,15 @@ export function DesignComparison({ pair, change, panels, options, explainerId, c
                   change(next);
                 }}>
                 {options.filter(o => o.available).map(o => <option key={o.id} value={o.id}>
-                  {id === o.id && name ? name + " · " : ""}{o.name}{o.locked ? " · Pro" : ""}
+                  {id === o.id && name ? name + " · " : ""}{o.name}
                 </option>)}
               </select>
               <TemplatedPanelPreview key={id + draft + panel.sectionId} explainerId={explainerId}
                 sectionId={panel.sectionId} templateId={id} cacheKey={id} draftColors={draft} previewTemplate />
-              {opt.locked ? <a href="/pricing" className={"block text-center " + primary}>Unlock with Pro →</a> :
               <button type="button" className={"w-full " + (applied ? button : primary)}
                 disabled={busy || applied} onClick={() => onPick(id, colors)}>
                 {applied ? "Current design" : copyOnly ? "Save a copy" : "Apply design"}
-              </button>}
+              </button>
             </div>
           );
         })}

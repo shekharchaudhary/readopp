@@ -81,14 +81,12 @@ export function ExportSheet({
   const [videoPreset, setVideoPreset] = useState<VideoPreset>("native");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [needsPro, setNeedsPro] = useState(false);
   const [result, setResult] = useState<ImageResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoResultPayload | null>(null);
 
   const generateImage = useCallback(
     async (fmt: ExportFormat, signal?: AbortSignal) => {
       setLoading(true);
-      setNeedsPro(false);
       setError(null);
       setResult(null);
       try {
@@ -101,7 +99,6 @@ export function ExportSheet({
         const data = await res.json();
         if (signal?.aborted) return;
         if (!res.ok) {
-          setNeedsPro(res.status === 402);
           setError(data?.message || data?.error || `Export failed (${res.status}).`);
           return;
         }
@@ -142,7 +139,6 @@ export function ExportSheet({
 
   async function generateVideo(fmt: VideoFormat) {
     setLoading(true);
-    setNeedsPro(false);
     setError(null);
     setVideoResult(null);
     try {
@@ -153,7 +149,6 @@ export function ExportSheet({
       });
       const data = await res.json();
       if (!res.ok) {
-        setNeedsPro(res.status === 402);
         setError(data?.message || data?.error || `Video failed (${res.status}).`);
         return;
       }
@@ -293,7 +288,7 @@ export function ExportSheet({
 
           {error && (
             <div className="rounded-md border border-paper-line bg-paper-soft px-3 py-2 text-sm text-ink-soft">
-              {error} {needsPro && <a href="/pricing" className="font-semibold underline">Explore Pro</a>}
+              {error}
             </div>
           )}
 

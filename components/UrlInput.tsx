@@ -1,8 +1,8 @@
 "use client";
 
+import { LOCAL_MODE } from "@/lib/localMode";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { signInWithGoogle } from "@/lib/supabase/auth";
 import {
   DOCUMENT_UPLOAD_ACCEPT,
   DOCUMENT_UPLOAD_LABEL,
@@ -73,15 +73,6 @@ const GOAL_OPTIONS: { value: PublishingGoal; label: string; hint: string }[] = [
   { value: "start_discussion", label: "Discuss", hint: "Invite thoughtful responses" },
 ];
 
-interface Quota {
-  plan: "free" | "pro";
-  isAnonymous: boolean;
-  used: number;
-  max: number | null;
-  remaining: number | null;
-  blocked: boolean;
-}
-
 type WorkspaceProvider = "Google Docs" | "Notion" | "Web article";
 
 export function UrlInput() {
@@ -101,26 +92,10 @@ export function UrlInput() {
   const [workspaceUrl, setWorkspaceUrl] = useState("");
   const [articleUrl, setArticleUrl] = useState("");
   const linkInput = useRef<HTMLInputElement>(null);
-  const [quota, setQuota] = useState<Quota | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const googleDocsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const notionTriggerRef = useRef<HTMLButtonElement | null>(null);
   const restoreWorkspaceFocusRef = useRef<WorkspaceProvider | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/quota", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((q: Quota) => {
-        if (!cancelled && typeof q.blocked === "boolean") setQuota(q);
-      })
-      .catch(() => {
-        // Quota is decorative — don't surface a network error here.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (workspaceProvider || !restoreWorkspaceFocusRef.current) return;
@@ -173,11 +148,6 @@ export function UrlInput() {
       form.append("voiceProfileId", voiceProfileId);
       const res = await fetch("/api/jobs/upload", { method: "POST", body: form });
       const data = await res.json();
-      if (res.status === 402) {
-        setQuota(data?.quota ?? null);
-        setUploading(null);
-        return;
-      }
       if (!res.ok) {
         setError(data?.error || `Upload failed (${res.status})`);
         setUploading(null);
@@ -218,7 +188,7 @@ export function UrlInput() {
   }
 
   async function submitWorkspaceLink() {
-    if (submitting || uploading || blocked) return;
+    if (submitting || uploading) return;
     const url = (workspaceProvider ? workspaceUrl : articleUrl).trim();
     setError(null);
     setConnectorNotice(null);
@@ -242,11 +212,6 @@ export function UrlInput() {
         }),
       });
       const data = await res.json();
-      if (res.status === 402) {
-        setQuota(data?.quota ?? null);
-        setSubmitting(false);
-        return;
-      }
       if (!res.ok) {
         setError(data?.error || `Could not read this document (${res.status}).`);
         setSubmitting(false);
@@ -259,7 +224,6 @@ export function UrlInput() {
     }
   }
 
-  const blocked = quota?.blocked === true;
 
   return (
     <form
@@ -267,9 +231,9 @@ export function UrlInput() {
         event.preventDefault();
         void submitWorkspaceLink();
       }}
-      onDragOver={event => { if (event.dataTransfer.types.includes("Files") && !submitting && !uploading && !blocked) { event.preventDefault(); setDragging(true); } }}
+      onDragOver={event => { if (event.dataTransfer.types.includes("Files") && !submitting && !uploading) { event.preventDefault(); setDragging(true); } }}
       onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-      onDrop={event => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDragging(false); if (submitting || uploading || blocked) return; const file = event.dataTransfer.files[0]; if (file) void uploadFile(file); }}
+      onDrop={event => { if (!event.dataTransfer.types.includes("Files")) return; event.preventDefault(); setDragging(false); if (submitting || uploading) return; const file = event.dataTransfer.files[0]; if (file) void uploadFile(file); }}
       className={"interactive-source space-y-3 " + (dragging ? "is-dragging" : "")}
       aria-busy={submitting || !!uploading}
     >
@@ -303,16 +267,16 @@ export function UrlInput() {
             }}
             placeholder={workspaceProvider === "Google Docs" ? "https://docs.google.com/document/d/…"
               : workspaceProvider === "Notion" ? "https://your-page.notion.site/…" : "Article or document URL"}
-            disabled={submitting || !!uploading || blocked}
+            disabled={submitting || !!uploading}
           />
           <button type="submit" className="landing-button"
-            disabled={submitting || !!uploading || blocked || !(workspaceProvider ? workspaceUrl : articleUrl).trim()}>
+            disabled={submitting || !!uploading || !(workspaceProvider ? workspaceUrl : articleUrl).trim()}>
             {submitting ? "Reading…" : "Create story →"}
           </button>
         </div>
         <div className="source-options">
           <button type="button" onClick={() => fileRef.current?.click()}
-            disabled={submitting || !!uploading || blocked} title={DOCUMENT_UPLOAD_LABEL}>
+            disabled={submitting || !!uploading} title={DOCUMENT_UPLOAD_LABEL}>
             <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/>
             </svg>
@@ -321,13 +285,13 @@ export function UrlInput() {
           {(["Google Docs", "Notion"] as const).map(provider => (
             <button key={provider} type="button" ref={provider === "Google Docs" ? googleDocsTriggerRef : notionTriggerRef}
               onClick={() => openWorkspaceConnector(provider)} aria-controls="workspace-document-link-form"
-              aria-pressed={workspaceProvider === provider} disabled={submitting || !!uploading || blocked}>
+              aria-pressed={workspaceProvider === provider} disabled={submitting || !!uploading}>
               {provider === "Google Docs" ? <GoogleLogo size={15} /> :
                 <b aria-hidden="true" className="font-serif text-base leading-none">N</b>}
               <CursorText text={provider} />
             </button>
           ))}
-          <button type="button" onClick={openJournalExport} disabled={submitting || !!uploading || blocked}>
+          <button type="button" onClick={openJournalExport} disabled={submitting || !!uploading}>
             <JournalLogo /><CursorText text="Journal" />
           </button>
         </div>
@@ -351,7 +315,7 @@ export function UrlInput() {
       </div>
 
       <StoryFormatPicker value={socialTemplate} onChange={setSocialTemplate}
-        disabled={submitting || !!uploading || blocked} />
+        disabled={submitting || !!uploading} />
 
       <details className="group border-t border-paper-line pt-2.5">
         <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-ink-soft">
@@ -364,7 +328,7 @@ export function UrlInput() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {GOAL_OPTIONS.map((opt) => {
             const selected = publishingGoal === opt.value;
-            return <button type="button" key={opt.value} title={opt.hint} aria-pressed={selected} disabled={submitting || !!uploading || blocked} onClick={() => setPublishingGoal(opt.value)} className={"border-b px-2 py-2 text-xs font-medium transition-colors " + (selected ? "border-ink text-ink" : "border-paper-line text-ink-muted hover:text-ink") + " disabled:opacity-60"}>{opt.label}</button>;
+            return <button type="button" key={opt.value} title={opt.hint} aria-pressed={selected} disabled={submitting || !!uploading} onClick={() => setPublishingGoal(opt.value)} className={"border-b px-2 py-2 text-xs font-medium transition-colors " + (selected ? "border-ink text-ink" : "border-paper-line text-ink-muted hover:text-ink") + " disabled:opacity-60"}>{opt.label}</button>;
           })}
         </div>
         <p className="mt-2 text-xs text-ink-muted">{GOAL_OPTIONS.find((o) => o.value === publishingGoal)?.hint}</p>
@@ -382,7 +346,7 @@ export function UrlInput() {
                 type="button"
                 key={opt.value}
                 onClick={() => setAudience(opt.value)}
-                disabled={submitting || !!uploading || blocked}
+                disabled={submitting || !!uploading}
                 title={opt.hint}
                 className={
                   "border-b px-3 py-2 text-xs font-medium transition-colors " +
@@ -415,7 +379,7 @@ export function UrlInput() {
                 type="button"
                 key={opt.value}
                 onClick={() => setStyle(opt.value)}
-                disabled={submitting || !!uploading || blocked}
+                disabled={submitting || !!uploading}
                 title={opt.hint}
                 className={
                   "border-b px-3 py-2.5 text-xs font-medium transition-colors " +
@@ -444,7 +408,7 @@ export function UrlInput() {
           {VOICE_PROFILES.map((profile) => {
             const selected = voiceProfileId === profile.id;
             return (
-              <button type="button" key={profile.id} onClick={() => setVoiceProfileId(profile.id)} disabled={submitting || !!uploading || blocked} title={profile.instruction} aria-pressed={selected} className={"border-l px-3 py-2.5 text-left transition-colors " + (selected ? "border-ink text-ink" : "border-paper-line text-ink-soft hover:border-ink-muted") + " disabled:opacity-60"}>
+              <button type="button" key={profile.id} onClick={() => setVoiceProfileId(profile.id)} disabled={submitting || !!uploading} title={profile.instruction} aria-pressed={selected} className={"border-l px-3 py-2.5 text-left transition-colors " + (selected ? "border-ink text-ink" : "border-paper-line text-ink-soft hover:border-ink-muted") + " disabled:opacity-60"}>
                 <span className="block text-xs font-semibold">{profile.name}</span>
                 <span className="mt-1 block text-[10px] leading-4 text-ink-muted">{profile.description}</span>
               </button>
@@ -465,35 +429,9 @@ export function UrlInput() {
         </div>
       )}
 
-      {blocked && quota && <BlockedPanel quota={quota} />}
-
-      {!blocked && quota?.isAnonymous && approachingLimit(quota) && (
-        <ApproachingLimitNudge quota={quota} />
-      )}
-
-      {!blocked && quota && !quota.isAnonymous && quota.max !== null && (
-        <p className="text-center text-xs text-ink-soft">
-          {quota.used} of {quota.max} {quota.plan === "free" ? "free " : ""}stories used this month ·{" "}
-          <a href="/pricing" className="font-semibold underline">{quota.plan === "pro" ? "Manage Pro" : "Explore Pro"}</a>
-        </p>
-      )}
-      {!blocked && quota?.isAnonymous && quota.max !== null && (
-        <p className="text-center text-xs text-ink-muted">
-          {quota.used === 0 ? (
-            <>
-              <span className="font-mono tabular-nums text-ink-soft">
-                {quota.max} free stories each month
-              </span>{" "}
-              · No sign-in needed
-            </>
-          ) : (
-            <>
-              <span className="font-mono tabular-nums text-ink-soft">
-                {quota.used} of {quota.max}
-              </span>{" "}
-              free stories used this month
-            </>
-          )}
+      {LOCAL_MODE && (
+        <p className="text-center text-xs leading-5 text-ink-muted">
+          Stories are saved on this computer. Generation uses your AI provider.
         </p>
       )}
     </form>
@@ -566,101 +504,5 @@ function JournalLogo() {
         <path d="M16 6.8v16.6" stroke="#FFD7C4" strokeWidth="1.1" strokeLinecap="round" />
       </svg>
     </span>
-  );
-}
-
-function BlockedPanel({ quota }: { quota: Quota }) {
-  const [busy, setBusy] = useState(false);
-  const [signInError, setSignInError] = useState<string | null>(null);
-  async function start() {
-    if (busy) return;
-    setBusy(true);
-    setSignInError(null);
-    try {
-      await signInWithGoogle("/");
-      // Browser navigates to Google; if it doesn't, fall back to clearing busy.
-    } catch (e) {
-      setSignInError((e as Error).message || "Sign-in failed.");
-      setBusy(false);
-    }
-  }
-  if (!quota.isAnonymous) {
-    return <div role="status" className="rounded-xl bg-paper-soft p-4 text-sm text-ink-soft">
-      You’ve used all {quota.max} stories this month. Your limit resets on the first of next month (UTC).{" "}
-      <a className="font-semibold underline" href={quota.plan === "pro" ? "/library" : "/pricing"}>
-        {quota.plan === "pro" ? "Open your library" : "View plans"}
-      </a>
-    </div>;
-  }
-  return (
-    <div className="space-y-3 rounded-lg border border-paper-line bg-paper-soft p-4">
-      <div>
-        <p className="text-sm font-medium text-ink">
-          You&rsquo;ve used your {quota.max} free stories this month.
-        </p>
-        <p className="mt-1 text-xs text-ink-muted">
-          Your limit resets on the first of next month (UTC). Sign in to save your work or <a href="/pricing" className="underline">view plans</a>.
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={start}
-        disabled={busy}
-        className="flex w-full items-center justify-center gap-2.5 rounded-md bg-ink px-4 py-2.5 text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        {!busy && <GoogleLogo size={16} />}
-        {busy ? "Redirecting…" : "Sign in with Google"}
-      </button>
-      {signInError && (
-        <p className="text-[11px] text-red-600" role="alert">
-          {signInError}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/**
- * True when the user is one generation away from hitting their free
- * limit — surfaces the sign-in nudge before they hit the hard wall, so
- * their already-generated explainers don't feel orphaned.
- */
-function approachingLimit(q: Quota): boolean {
-  if (q.max == null) return false;
-  return q.used >= q.max - 1 && q.used < q.max;
-}
-
-function ApproachingLimitNudge({ quota }: { quota: Quota }) {
-  const [busy, setBusy] = useState(false);
-  const remaining = (quota.max ?? 0) - quota.used;
-  async function start() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await signInWithGoogle("/");
-    } catch {
-      setBusy(false);
-    }
-  }
-  return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-accent-deep">
-          {remaining === 1 ? "1 free story left" : `${remaining} free stories left`}
-        </p>
-        <p className="mt-0.5 text-xs text-ink-soft">
-          Sign in with Google to save what you&rsquo;ve made — they&rsquo;ll stay
-          attached to your account across devices.
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={start}
-        disabled={busy}
-        className="shrink-0 self-center rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-paper transition-opacity hover:opacity-90 disabled:opacity-50"
-      >
-        {busy ? "…" : "Sign in"}
-      </button>
-    </div>
   );
 }

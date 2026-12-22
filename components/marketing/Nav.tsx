@@ -1,5 +1,6 @@
 "use client";
 
+import { LOCAL_MODE } from "@/lib/localMode";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MobileNav } from "./MobileNav";
@@ -9,7 +10,7 @@ import { getBrowserSupabase } from "@/lib/supabase/client";
 
 export function Nav() {
   const [scrolled, setScrolled] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const [signedIn, setSignedIn] = useState(LOCAL_MODE);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -19,6 +20,7 @@ export function Nav() {
   }, []);
 
   useEffect(() => {
+    if (LOCAL_MODE) return;
     const supabase = getBrowserSupabase();
     let cancelled = false;
 
@@ -75,12 +77,6 @@ export function Nav() {
           <a href="/samples#diagrams" className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[1140px]:inline-block">
             Color palettes
           </a>
-          <Link
-            href="/pricing"
-            className="hidden rounded-md px-3 py-1.5 text-ink-soft transition-colors hover:text-ink min-[900px]:inline-block"
-          >
-            Pricing
-          </Link>
           {signedIn && (
             <Link
               href="/library"
@@ -98,7 +94,9 @@ export function Nav() {
           <span className="flex items-center">
             <span aria-hidden className="mx-1 hidden h-5 w-px bg-paper-line min-[900px]:block" />
             <ThemeToggle />
-            <AuthMenu />
+            {LOCAL_MODE ? (
+              <Link href="/brand" className="hidden px-3 text-sm text-ink-soft min-[900px]:inline-block">Brand settings</Link>
+            ) : <AuthMenu />}
             <MobileNav signedIn={signedIn} />
           </span>
         </div>

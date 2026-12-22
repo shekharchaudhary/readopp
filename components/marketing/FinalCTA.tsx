@@ -1,4 +1,3 @@
-import { STORY_LIMITS } from "@/lib/shared/plans";
 import Link from "next/link";
 import { KnotArrow } from "./KnotArrow";
 import { Reveal } from "./Reveal";
@@ -54,7 +53,7 @@ export function FinalCTA() {
               </span>
             </Link>
             <p className="text-[13px] text-paper-line/70">
-              {STORY_LIMITS.free} free stories per month · no credit card · works with any URL or PDF
+              Start with a public link or upload a document.
             </p>
           </div>
         </Reveal>

@@ -1,3 +1,5 @@
+import { isOwnerSession, verifiedSession } from "./owner";
+import { LOCAL_MODE, LOCAL_OWNER } from "../localMode";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseAnonKey, supabaseServiceRoleKey, supabaseUrl } from "./env";
@@ -12,24 +14,16 @@ import { createClient } from "@supabase/supabase-js";
  * write error there; the user's session is still readable.
  */
 export function getServerSupabase() {
+  if (LOCAL_MODE) throw new Error("Cloud access is disabled in personal mode.");
   const cookieStore = cookies();
   return createServerClient(supabaseUrl(), supabaseAnonKey(), {
     cookies: {
-      get(name: string) {
-        return cookieStore.get(name)?.value;
-      },
-      set(name: string, value: string, options: Record<string, unknown>) {
+      getAll: () => cookieStore.getAll(),
+      setAll(changes) {
         try {
-          cookieStore.set({ name, value, ...options });
+          for (const { name, value, options } of changes) cookieStore.set(name, value, options);
         } catch {
           // Server Component — cookie writes deferred to middleware.
-        }
-      },
-      remove(name: string, options: Record<string, unknown>) {
-        try {
-          cookieStore.set({ name, value: "", ...options });
-        } catch {
-          // ignore for the same reason.
         }
       },
     },
@@ -42,6 +36,7 @@ export function getServerSupabase() {
  */
 let _admin: ReturnType<typeof createClient> | null = null;
 export function getAdminSupabase() {
+  if (LOCAL_MODE) throw new Error("Cloud access is disabled in personal mode.");
   if (_admin) return _admin;
   _admin = createClient(supabaseUrl(), supabaseServiceRoleKey(), {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -62,70 +57,20 @@ export interface ResolvedUser {
   isAnonymous: boolean;
 }
 
-/**
- * Resolve the current auth user, creating an anonymous one on first contact
- * so every action has an owner. Returns the user id + whether it's
- * anonymous; the session cookie is set as a side-effect.
- */
-export async function getOrCreateUser(): Promise<ResolvedUser> {
-  const supabase = getServerSupabase();
-  const { data: existing } = await supabase.auth.getUser();
-  if (existing.user) {
-    return {
-      userId: existing.user.id,
-      isAnonymous: existing.user.is_anonymous === true,
-    };
-  }
-
-  const { data, error } = await supabase.auth.signInAnonymously();
-  if (error || !data.user) {
-    throw new Error(
-      `Anonymous sign-in failed: ${error?.message ?? "no user returned"}`
-    );
-  }
-  return { userId: data.user.id, isAnonymous: true };
+export async function getCurrentUserId(): Promise<string | null> {
+  if (LOCAL_MODE) return LOCAL_OWNER;
+  const claims = await verifiedSession(getServerSupabase());
+  return claims && isOwnerSession(claims) ? claims.sub : null;
 }
 
-/**
- * Convenience wrapper for callers that only need the id (e.g. cache lookups,
- * gallery scoping). Kept for backwards compatibility with the Phase 3a code.
- */
+export const getCurrentSignedInUserId = getCurrentUserId;
+
+export async function getOrCreateUser(): Promise<ResolvedUser> {
+  const userId = await getCurrentUserId();
+  if (!userId) throw new Error("Owner sign-in required.");
+  return { userId, isAnonymous: false };
+}
+
 export async function getOrCreateUserId(): Promise<string> {
   return (await getOrCreateUser()).userId;
-}
-
-/**
- * Read-only variant: return the current user's id when they already have
- * a session, otherwise null. Does NOT create an anonymous session as a
- * side effect — use this from public read paths (permalinks, OG images,
- * gallery previews) where minting an anon user just to check ownership
- * would pollute auth.users with one row per visit.
- */
-export async function getCurrentUserId(): Promise<string | null> {
-  try {
-    const supabase = getServerSupabase();
-    const { data } = await supabase.auth.getUser();
-    return data.user?.id ?? null;
-  } catch {
-    // Outside a request scope (tsx scripts, static-build prerender) the
-    // cookies() call throws — treat that as "no session" rather than
-    // 500ing the caller.
-    return null;
-  }
-}
-
-/**
- * Return the current user's id only when they completed sign-in.
- * Anonymous sessions are useful for owning draft work, but they must not be
- * treated as authenticated accounts when protecting account-only pages.
- */
-export async function getCurrentSignedInUserId(): Promise<string | null> {
-  try {
-    const supabase = getServerSupabase();
-    const { data } = await supabase.auth.getUser();
-    const user = data.user;
-    return user && user.is_anonymous !== true ? user.id : null;
-  } catch {
-    return null;
-  }
 }

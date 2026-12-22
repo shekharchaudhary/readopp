@@ -1,3 +1,4 @@
+import { LOCAL_MODE } from "./localMode";
 import { SOCIAL_TEMPLATES } from "./shared/socialTemplates";
 import { COLOR_DIAGRAM_IDS } from "./shared/diagramPalettes";
 import type { TemplateId } from "./shared/schemas";
@@ -22,6 +23,7 @@ export async function currentEntitlement(): Promise<Entitlement> {
 }
 
 export async function planForUser(userId: string, isAnonymous: boolean): Promise<ProductPlan> {
+  if (LOCAL_MODE || (!isAnonymous && userId && userId === process.env.READOPP_OWNER_ID)) return "pro";
   if (isAnonymous) return "free";
   const supabase = getAdminSupabase();
   const { data, error } = await supabase.from("user_entitlements").select("plan, expires_at").eq("user_id", userId).maybeSingle();

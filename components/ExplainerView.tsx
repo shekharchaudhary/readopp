@@ -42,7 +42,6 @@ export function ExplainerView({
   const [exportPanelId, setExportPanelId] = useState<string | undefined>(
     undefined
   );
-  const [copied, setCopied] = useState(false);
   const [insertBusy, setInsertBusy] = useState(false);
   // App Router can preserve this client component while a fresh server
   // payload arrives (for example, returning from the full-screen canvas to
@@ -206,16 +205,6 @@ export function ExplainerView({
     setExportOpen(true);
   }
 
-  async function copyLink() {
-    try {
-      const url = `${window.location.origin}/e/${explainer.id}`;
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // ignore — older browsers without clipboard API
-    }
-  }
 
   return (
     <div className="space-y-8">
@@ -263,14 +252,7 @@ export function ExplainerView({
           )}
         </div>
         <div className="flex w-full shrink-0 flex-col items-start gap-2 sm:w-auto sm:items-end">
-          {/* Share controls always render — viewers (not just the owner)
-              are the audience for sharing. */}
-          <ShareBar
-            explainerId={explainer.id}
-            title={explainer.title}
-            copied={copied}
-            onCopy={copyLink}
-          />
+          <Link className="text-sm font-semibold text-sage-deep hover:underline" href="/library">My library →</Link>
           {/* Edit + export controls only render for the owner. canExport
               is set server-side from the ownership check in page.tsx. */}
         </div>
@@ -549,14 +531,6 @@ function InsertSlot({
 }
 
 /**
- * Share controls: copy-link + LinkedIn + X. Always visible on the
- * permalink (even for non-owners) since the audience for sharing IS
- * the viewer, not the creator.
- *
- * Window.location is read at click-time inside each callback (not at
- * render) so the bar is safe to render during SSR.
- */
-/**
  * Soft brand banner that surfaces above the explainer header when a
  * visitor (not the owner) lands on a shared permalink. Every shared
  * /e/<id> link is a free funnel entry for new users — this is the CTA
@@ -605,112 +579,5 @@ function PermalinkVisitorFooter() {
         Try Readopp
       </a>
     </section>
-  );
-}
-
-function ShareBar({
-  explainerId,
-  title,
-  copied,
-  onCopy,
-}: {
-  explainerId: string;
-  title: string;
-  copied: boolean;
-  onCopy: () => void;
-}) {
-  // navigator.share is only set after client hydration — server render
-  // would never see it, so the button's presence has to flip on via
-  // useEffect to avoid a hydration mismatch warning.
-  const [hasWebShare, setHasWebShare] = useState(false);
-  useEffect(() => {
-    setHasWebShare(
-      typeof navigator !== "undefined" && typeof navigator.share === "function"
-    );
-  }, []);
-
-  function permalink(): string {
-    return `${window.location.origin}/e/${explainerId}`;
-  }
-
-  function shareText(): string {
-    return `${title} — a visual carousel from Readopp`;
-  }
-
-  function openShare(targetUrl: string) {
-    // 600×640 popup is the conventional size for social share dialogs;
-    // platforms ignore it on mobile and route to the native app instead.
-    const w = 600;
-    const h = 640;
-    const left = Math.max(0, (window.screen.width - w) / 2);
-    const top = Math.max(0, (window.screen.height - h) / 2);
-    window.open(
-      targetUrl,
-      "_blank",
-      `width=${w},height=${h},left=${left},top=${top},noopener,noreferrer`
-    );
-  }
-
-  function shareLinkedIn() {
-    openShare(
-      `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(permalink())}`
-    );
-  }
-
-  function shareX() {
-    const url = permalink();
-    openShare(
-      `https://x.com/intent/post?url=${encodeURIComponent(url)}&text=${encodeURIComponent(shareText())}`
-    );
-  }
-
-  function nativeShare() {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      void navigator
-        .share({ url: permalink(), title, text: shareText() })
-        .catch(() => {
-          // User cancelled — silent, same as not sharing.
-        });
-    }
-  }
-
-  const btn =
-    "rounded-md border border-paper-line bg-surface px-3 py-2 text-sm text-ink-soft hover:border-ink-muted transition-colors";
-
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <button type="button" onClick={onCopy} className={btn} title="Copy permalink">
-        {copied ? "Copied" : "Copy link"}
-      </button>
-      <button
-        type="button"
-        onClick={shareLinkedIn}
-        className={btn}
-        aria-label="Share on LinkedIn"
-        title="Share on LinkedIn"
-      >
-        in
-      </button>
-      <button
-        type="button"
-        onClick={shareX}
-        className={btn}
-        aria-label="Share on X"
-        title="Share on X"
-      >
-        X
-      </button>
-      {hasWebShare && (
-        <button
-          type="button"
-          onClick={nativeShare}
-          className={btn}
-          aria-label="Share via system share sheet"
-          title="Share…"
-        >
-          Share
-        </button>
-      )}
-    </div>
   );
 }

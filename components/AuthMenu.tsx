@@ -95,7 +95,7 @@ export function AuthMenu() {
           setError(null);
           setBusy(true);
           try {
-            await signInWithGoogle(window.location.pathname === "/pricing" ? "/pricing" + window.location.search : "/");
+            await signInWithGoogle();
           } catch (reason) {
             setError(reason instanceof Error ? reason.message : "Sign-in could not start. Please try again.");
             setBusy(false);
@@ -134,7 +134,6 @@ export function AuthMenu() {
           role="menu"
           className="absolute right-0 top-full z-50 mt-1 w-48 overflow-hidden rounded-md border border-paper-line bg-surface shadow-[0_8px_24px_rgba(15,23,42,0.12)]"
         >
-          <a href="/pricing" role="menuitem" className="block px-3 py-2 text-left text-sm text-ink-soft hover:bg-paper-soft">Plan &amp; billing</a>
           <a
             href="/brand"
             role="menuitem"

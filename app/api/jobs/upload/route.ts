@@ -20,13 +20,16 @@ import {
   completeJob,
   findCachedExplainer,
 } from "@/lib/store";
-import { getOrCreateUser } from "@/lib/supabase/server";
+import { getCurrentUserId } from "@/lib/supabase/server";
 import { trackProductEvent } from "@/lib/analytics";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const userId = await getCurrentUserId();
+  if (!userId) return NextResponse.json({ error: "Owner sign-in required." }, { status: 401 });
+
   if (!isApiKeyConfigured()) {
     return NextResponse.json(
       {
@@ -119,17 +122,6 @@ export async function POST(req: Request) {
     }
   }
 
-  let userId: string;
-  let isAnonymous: boolean;
-  try {
-    ({ userId, isAnonymous } = await getOrCreateUser());
-  } catch (e) {
-    return NextResponse.json(
-      { error: (e as Error).message },
-      { status: 500 }
-    );
-  }
-
   const hash = createHash("sha256").update(buf).digest("hex").slice(0, 24);
   const fakeUrl = `upload://${filename}`;
   // Cache key is file-content based, so re-uploading the same document at the same
@@ -139,7 +131,7 @@ export async function POST(req: Request) {
   // Cache short-circuit (same per-user as URL flow).
   const cached = await findCachedExplainer(userId, cacheKey, socialTemplate);
 
-  const job = await startStoryJob(isAnonymous, !!cached, {
+  const job = await startStoryJob({
     url: fakeUrl,
     audienceLevel: audience.data,
     style: style.data,

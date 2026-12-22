@@ -50,26 +50,24 @@ A web app where a user pastes an article URL and selects an audience level (e.g.
 - **Explainer** — the finished artifact: ordered panels + title + summary, exportable to social formats.
 - **Audience level** — `general` | `student` | `professional` | `technical`. Controls depth and tone.
 
-## Status
+## Private hosted workspace
 
-Phases 0–5 complete. URL in → live agent pipeline → multi-panel SVG/HTML explainer → shareable permalink + social PNG export, with disk persistence and retry-aware Anthropic calls.
+Vercel builds with `npm run build`. Keep `READOPP_PERSONAL` unset. Supply the Supabase and AI settings from `.env.local.example` and set the server-only `READOPP_OWNER_ID` to the existing verified Google user's Supabase UUID. Configure Google as the sole external OAuth provider and allow the production `/auth/callback` URL.
 
-## Run it
+Apply migration 0016, then provision the same account through an administrative SQL session with `insert into readopp_private.owner (user_id) values ('<owner-uuid>')`. Leave the table empty to deny database access. Keep the `readopp-exports` bucket private. Download links require sign-in and redirect to a one-minute signed URL. Share the downloaded files directly.
 
-1. Set your Anthropic API key:
-   ```
-   echo 'ANTHROPIC_API_KEY=sk-ant-...' > .env.local
-   ```
-2. Install everything (first run downloads Chromium for export, ~150MB):
-   ```
-   npm install
-   npx playwright install chromium
-   ```
-3. Start the dev server:
-   ```
-   npm run dev
-   ```
-4. Open http://localhost:3000, paste an article URL, pick an audience level, hit Explain.
+Run `node --import tsx --test scripts/private-workspace-check.ts scripts/personal-check.ts` to exercise both modes without using cloud data.
+
+## Personal workspace
+
+On this Mac, double-click `Readopp.command` or run `npm run personal` with Node.js 24. Open [Readopp](http://127.0.0.1:3218) and keep the Terminal window running. Press Control-C in that window to stop it. The launcher reuses the personal build and rebuilds when the source changes. For development, `npm run dev` uses port 3000. Stop the personal server before rebuilding or starting development.
+
+- The server listens on the loopback interface. Anyone with access to your Mac can use the workspace while it runs. Keep the port private.
+- Personal mode skips sign-in, plans, quotas, billing and analytics. It does not use Supabase. All available templates and exports are accessible.
+- Find stories at [Library](http://127.0.0.1:3218/library). The first start imports stories from the old local `.readopp-data/store.json` if present. Cloud stories stay in Supabase. No automatic sync occurs.
+- Stop the app before backing up `.readopp-data/personal.sqlite` and `.readopp-exports/`. Share exported files directly. Story links work only on this Mac.
+- AI generation sends source content to the configured provider and can incur API charges. Set `ANTHROPIC_API_KEY` in `.env.local` for generation. Internet access is also needed for public links and the initial font build.
+- A fresh checkout needs `npm ci` and `npx playwright install chromium` before the first start. Run `node --import tsx --test scripts/personal-check.ts` for an isolated storage test.
 
 ### Model overrides (optional)
 
@@ -89,9 +87,8 @@ ANTHROPIC_MODEL_DRAW=claude-opus-4-7
 - Audience level threads into comprehension + planner + caption tone.
 - Typed error states surface friendly messages for paywall / login / 404 / invalid URL / empty content / timeout.
 
-### Phase 5 additions
+### Hosted edition history
 
-- **Disk persistence** — jobs, explainers, and the event log are flushed atomically to `.readopp-data/store.json` and reloaded on startup. Jobs now survive `npm run dev` restarts. (Swap to Postgres later per `docs/TECH_STACK.md`.)
 - **Permalink** — `/e/[explainerId]` is the canonical shareable URL. **Copy link** button on both `/j/[jobId]` and `/e/[id]`.
 - **Recent gallery** — the home page lists your last 6 completed explainers as cards.
 - **Anthropic retry/backoff** — every model call goes through `callMessages()`, which retries on 429 / 5xx / overloaded / transient network errors with exponential backoff + jitter, honoring `Retry-After`.
@@ -100,6 +97,5 @@ ANTHROPIC_MODEL_DRAW=claude-opus-4-7
 
 ### What's intentionally not here
 
-- No object storage — exports are served from the local filesystem via `/api/exports/[filename]`. Fine for dev; for prod you'd swap in R2.
 - No worker split — orchestrator and Playwright run inside the Next.js process. For prod with serverless timeouts you'd want a Fly.io worker.
 - No Sentry / PostHog — observability hooks aren't wired (intentionally; they're third-party services).

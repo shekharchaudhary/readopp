@@ -1,5 +1,4 @@
 import { templateColors } from "../templates/templateColors";
-import QRCode from "qrcode";
 import type { BrandKit, Explainer, PublishingGoal } from "../shared/schemas";
 import { sourceLabel } from "../shared/source";
 import type { TemplateDef } from "../templates/types";
@@ -25,29 +24,11 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function siteUrl(): string {
-  return (
-    process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
-    "http://localhost:3000"
-  );
-}
-
-async function qrSvg(target: string, size: number): Promise<string> {
-  return QRCode.toString(target, {
-    type: "svg",
-    margin: 0,
-    width: size,
-    color: { dark: "#1a1a1a", light: "#00000000" },
-    errorCorrectionLevel: "M",
-  });
-}
-
 interface Layout {
   padding: number;
   heroSize: number;
   captionSize: number;
   metaSize: number;
-  qrSize: number;
 }
 
 function layoutFor(format: VideoFormat): Layout {
@@ -58,7 +39,6 @@ function layoutFor(format: VideoFormat): Layout {
         heroSize: 80,
         captionSize: 32,
         metaSize: 24,
-        qrSize: 180,
       };
     case "square":
       return {
@@ -66,7 +46,6 @@ function layoutFor(format: VideoFormat): Layout {
         heroSize: 54,
         captionSize: 24,
         metaSize: 18,
-        qrSize: 140,
       };
   }
 }
@@ -106,8 +85,6 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
   const totalPanels = explainer.panels.length;
   const shown = panels.length;
   const domain = sourceLabel(explainer.url);
-  const shareUrl = `${siteUrl()}/e/${explainer.id}`;
-  const qr = await qrSvg(shareUrl, L.qrSize);
   const { hook, cta, ctaEyebrow } = videoCopy(explainer);
   const showCaptions = preset === "native" && template.category !== "Social";
 
@@ -275,18 +252,6 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
     animation-play-state: paused;
   }
   body.go .outro-title { animation-play-state: running; }
-  .outro-qr {
-    margin-top: 12px; padding: 24px; background: #ffffff;
-    border: 1px solid ${LINE}; border-radius: 18px; line-height: 0;
-    opacity: 0; transform: scale(0.96);
-    animation: pop 700ms cubic-bezier(0.22, 1, 0.36, 1) 500ms forwards;
-    animation-play-state: paused;
-  }
-  body.go .outro-qr { animation-play-state: running; }
-  .outro-qr svg { display: block; width: ${L.qrSize}px; height: ${L.qrSize}px; }
-  @keyframes pop {
-    to { opacity: 1; transform: scale(1); }
-  }
   .outro-meta {
     font-size: ${L.metaSize}px; color: ${INK_MUTED}; margin-top: 6px;
     opacity: 0; animation: fade-in 600ms ease 900ms forwards;
@@ -322,11 +287,8 @@ export async function buildVideoHtml(input: BuildInput): Promise<VideoBuild> {
       <div class="outro-block">
         <div class="outro-eyebrow">${escapeHtml(ctaEyebrow)}</div>
         <div class="outro-title">${escapeHtml(cta)}</div>
-        <div class="outro-qr">${qr}</div>
         <div class="outro-meta">
           <span class="accent">Readopp</span>
-          <span> · scan or visit </span>
-          <span class="accent">${escapeHtml(stripScheme(shareUrl))}</span>
         </div>
       </div>
     </section>
@@ -410,8 +372,4 @@ function videoCopy(explainer: Explainer): { hook: string; cta: string; ctaEyebro
 function truncate(s: string, max: number): string {
   const clean = s.replace(/\s+/g, " ").trim();
   return clean.length <= max ? clean : `${clean.slice(0, max - 1).trimEnd()}…`;
-}
-
-function stripScheme(u: string): string {
-  return u.replace(/^https?:\/\//, "");
 }

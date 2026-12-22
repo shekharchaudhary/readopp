@@ -557,11 +557,6 @@ function TemplateCard({
                   ✓ Current
                 </span>
               ) : null}
-              {option.locked ? (
-                <span className="rounded-full border border-paper-line bg-paper px-2 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-ink-soft">
-                  Pro
-                </span>
-              ) : null}
             </div>
           </div>
           <button type="button" aria-label={"Favorite " + option.name} aria-pressed={favorite}
@@ -575,7 +570,6 @@ function TemplateCard({
           aria-label={"Compare " + option.name} className="rounded-xl border border-paper-line px-3 text-xs font-semibold text-ink hover:bg-paper disabled:opacity-50">
           Compare
         </button>
-        {option.locked ? <a href="/pricing" className="flex min-h-10 w-full items-center justify-center rounded-xl bg-ink px-3 text-xs font-semibold text-paper">Unlock with Pro →</a> :
         <button
           type="button"
           data-template-id={option.id}
@@ -598,7 +592,7 @@ function TemplateCard({
               : option.available
                 ? actions.copyOnly ? "Save a copy" : `Use ${option.name}`
                 : "Coming soon"}
-        </button>}
+        </button>
         </div>
         {actions.removeRecent && <button type="button" aria-label={`Remove ${option.name} from Recent`}
           onClick={() => actions.removeRecent?.(option.id)}

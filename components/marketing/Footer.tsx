@@ -13,7 +13,7 @@ export function Footer() {
           </div>
           <nav aria-label="Footer" className="flex items-center gap-5 text-sm">
             <Link href="/#try" className="text-paper-line/75 hover:text-paper">Create a story</Link>
-            <Link href="/pricing" className="text-paper-line/75 hover:text-paper">Pricing</Link>
+            <Link href="/library" className="text-paper-line/75 hover:text-paper">Library</Link>
             <a href="https://github.com/shekharchaudhary/readopp" target="_blank" rel="noopener noreferrer" className="text-paper-line/75 hover:text-paper">GitHub</a>
           </nav>
         </div>

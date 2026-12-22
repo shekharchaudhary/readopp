@@ -1,5 +1,9 @@
+const personal = process.env.READOPP_PERSONAL === "1";
+if (personal && process.env.VERCEL) throw new Error("Personal mode may only run on your computer.");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: { NEXT_PUBLIC_READOPP_LOCAL: personal ? "1" : "0" },
   reactStrictMode: true,
   experimental: {
     // Enables instrumentation.ts register() — used to boot the background

@@ -81,7 +81,7 @@ export async function POST(
       cacheKeyParts: [
         explainer.id,
         format,
-        "v3",
+        "private-v1",
         preset,
         explainer.updatedAt ?? explainer.createdAt ?? "v0",
         brand?.updatedAt ?? "no-brand",

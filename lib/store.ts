@@ -1,3 +1,5 @@
+import { LOCAL_MODE, LOCAL_OWNER } from "./localMode";
+import * as local from "./localStore";
 import { createHash, randomUUID } from "node:crypto";
 import {
   ExplainerSchema,
@@ -104,10 +106,15 @@ export async function createJob(input: {
   /** Optional explicit cache key (e.g. file-hash for PDF uploads). Defaults to url+audience+style hash. */
   cacheKey?: string;
 }): Promise<Job & { userId: string }> {
-  const admin = getAdminSupabase();
   const style = input.style ?? "editorial";
   const publishingGoal = input.publishingGoal ?? "teach";
   const voiceProfileId = input.voiceProfileId ?? "clear_expert";
+  const cacheKey = input.cacheKey ?? designCacheKey(cacheKeyFor(input.url, input.audienceLevel, style, publishingGoal, voiceProfileId), input.socialTemplate);
+  if (LOCAL_MODE) return local.newJob({
+    url: input.url, audienceLevel: input.audienceLevel, style, publishingGoal, voiceProfileId, cacheKey,
+    pipelineState: input.socialTemplate ? { socialTemplate: input.socialTemplate } : undefined,
+  });
+  const admin = getAdminSupabase();
   const row = {
     user_id: input.userId,
     url: input.url,
@@ -119,8 +126,7 @@ export async function createJob(input: {
     ...((input.storyLimit != null || input.socialTemplate) && {
       pipeline_state: { storyLimit: input.storyLimit, socialTemplate: input.socialTemplate },
     }),
-    cache_key:
-      input.cacheKey ?? designCacheKey(cacheKeyFor(input.url, input.audienceLevel, style, publishingGoal, voiceProfileId), input.socialTemplate),
+    cache_key: cacheKey,
     progress: [],
     usage: { inputTokens: 0, outputTokens: 0, calls: 0 },
   } as unknown as never;
@@ -139,6 +145,7 @@ export async function createJob(input: {
 export async function getJob(
   id: string
 ): Promise<(Job & { userId?: string }) | undefined> {
+  if (LOCAL_MODE) return local.jobById(id);
   const admin = getAdminSupabase();
   const { data, error } = await admin
     .from("jobs")
@@ -153,6 +160,7 @@ export async function updateJob(
   id: string,
   patch: Partial<Job>
 ): Promise<Job | undefined> {
+  if (LOCAL_MODE) return local.patchJob(id, patch);
   const admin = getAdminSupabase();
   const row: Record<string, unknown> = {};
   if (patch.status !== undefined) row.status = patch.status;
@@ -272,6 +280,7 @@ interface BrandKitRow {
 
 /** Returns the user's brand kit, or null when they haven't set one. */
 export async function getBrandKit(userId: string): Promise<BrandKit | null> {
+  if (LOCAL_MODE) return local.brandKit();
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("brand_kits")
@@ -290,6 +299,7 @@ export async function upsertBrandKit(
   | { ok: true; brandKit: BrandKit }
   | { ok: false; reason: "missing_table" | "rls_or_other"; message: string }
 > {
+  if (LOCAL_MODE) return local.saveBrand(patch);
   const supabase = getServerSupabase();
   const row = {
     user_id: userId,
@@ -410,6 +420,7 @@ async function insertExplainer(
   explainer: Explainer,
   meta: { userId: string; cacheKey: string; jobId: string }
 ): Promise<void> {
+  if (LOCAL_MODE) return local.insertStory(explainer, meta.cacheKey);
   const admin = getAdminSupabase();
   const row = explainerRow(explainer, meta);
   // Upsert (not insert) so the cache-hit path works: when a user
@@ -428,6 +439,11 @@ async function insertExplainer(
 /** Insert a separate owner-scoped story without changing generation cache hits. */
 export async function insertDesignCopy(story: Explainer, userId: string) {
   const id = randomUUID();
+  if (LOCAL_MODE) {
+    const now = new Date().toISOString();
+    local.insertStory({ ...story, id, createdAt: now, updatedAt: now }, "copy:" + id);
+    return id;
+  }
   const row = explainerRow({ ...story, id }, { userId, jobId: story.jobId, cacheKey: `copy:${id}` });
   const { error } = await getServerSupabase().from("explainers").insert(row);
   if (error) throw new Error("Unable to save a copy.");
@@ -443,6 +459,10 @@ export async function findCachedExplainer(
   cacheKey: string,
   socialTemplate?: SocialTemplate
 ): Promise<Explainer | undefined> {
+  if (LOCAL_MODE) {
+    const story = local.cachedStory(cacheKey);
+    return socialTemplate && story?.template !== socialTemplate ? undefined : story;
+  }
   const admin = getAdminSupabase();
   const { data, error } = await admin
     .from("explainers")
@@ -462,11 +482,9 @@ export async function findCachedExplainer(
   }
 }
 
-/**
- * Public read — anyone with the id can fetch (the /e/:id share link).
- * RLS policy allows SELECT for everyone.
- */
+/** Server client uses the private workspace and row owner policies. */
 export async function getExplainer(id: string, ownerId?: string): Promise<Explainer | undefined> {
+  if (LOCAL_MODE) return ownerId && ownerId !== LOCAL_OWNER ? undefined : local.storyById(id);
   const supabase = getServerSupabase();
   let query = supabase.from("explainers").select("*").eq("id", id);
   if (ownerId) query = query.eq("user_id", ownerId);
@@ -479,6 +497,25 @@ export async function getExplainer(id: string, ownerId?: string): Promise<Explai
   }
 }
 
+/** Versioned writes also protect long-running panel regenerations from stale edits. */
+export async function savePanels(id: string, panels: Explainer["panels"], version?: string) {
+  if (LOCAL_MODE) return local.patchStory(id, { panels }, version);
+  let query = getServerSupabase().from("explainers").update({ panels }).eq("id", id);
+  if (version) query = query.eq("updated_at", version);
+  const { data, error } = await query.select("*").maybeSingle();
+  if (error) throw new Error("Unable to save panels.");
+  return data ? rowToExplainer(data as ExplainerRow) : undefined;
+}
+
+export async function saveSocialPack(id: string, socialPack: Explainer["socialPack"]) {
+  if (LOCAL_MODE) return local.patchStory(id, { socialPack });
+  const { data, error } = await getServerSupabase().from("explainers")
+    .update({ social_pack: socialPack, updated_at: new Date().toISOString() })
+    .eq("id", id).select("*").maybeSingle();
+  if (error) throw new Error("Unable to save caption.");
+  return data ? rowToExplainer(data as ExplainerRow) : undefined;
+}
+
 /**
  * Patch a single panel's editable fields. RLS enforces ownership — a request
  * from a non-owner will simply update 0 rows.
@@ -488,16 +525,8 @@ export async function updatePanel(
   sectionId: string,
   patch: PanelPatch
 ): Promise<Explainer | undefined> {
-  const supabase = getServerSupabase();
-  // Read-modify-write on the panels jsonb. Two round-trips; acceptable for
-  // a once-per-edit operation.
-  const { data: existingRow } = await supabase
-    .from("explainers")
-    .select("*")
-    .eq("id", explainerId)
-    .maybeSingle();
-  if (!existingRow) return undefined;
-  const existing = rowToExplainer(existingRow as ExplainerRow);
+  const existing = await getExplainer(explainerId);
+  if (!existing) return undefined;
   const i = existing.panels.findIndex((p) => p.sectionId === sectionId);
   if (i === -1) return undefined;
 
@@ -528,14 +557,7 @@ export async function updatePanel(
   const nextPanels = existing.panels.slice();
   nextPanels[i] = nextPanel;
 
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ panels: nextPanels })
-    .eq("id", explainerId)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) return undefined;
-  return rowToExplainer(updatedRow as ExplainerRow);
+  return savePanels(explainerId, nextPanels, existing.updatedAt ?? existing.createdAt);
 }
 
 /**
@@ -549,14 +571,8 @@ export async function reorderPanels(
   explainerId: string,
   order: string[]
 ): Promise<Explainer | undefined> {
-  const supabase = getServerSupabase();
-  const { data: existingRow } = await supabase
-    .from("explainers")
-    .select("*")
-    .eq("id", explainerId)
-    .maybeSingle();
-  if (!existingRow) return undefined;
-  const existing = rowToExplainer(existingRow as ExplainerRow);
+  const existing = await getExplainer(explainerId);
+  if (!existing) return undefined;
 
   const byId = new Map(existing.panels.map((p) => [p.sectionId, p]));
   if (order.length !== existing.panels.length) return undefined;
@@ -567,14 +583,7 @@ export async function reorderPanels(
 
   const nextPanels = order.map((id) => byId.get(id)!);
 
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ panels: nextPanels })
-    .eq("id", explainerId)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) return undefined;
-  return rowToExplainer(updatedRow as ExplainerRow);
+  return savePanels(explainerId, nextPanels, existing.updatedAt ?? existing.createdAt);
 }
 
 /**
@@ -585,26 +594,13 @@ export async function deletePanel(
   explainerId: string,
   sectionId: string
 ): Promise<Explainer | undefined> {
-  const supabase = getServerSupabase();
-  const { data: existingRow } = await supabase
-    .from("explainers")
-    .select("*")
-    .eq("id", explainerId)
-    .maybeSingle();
-  if (!existingRow) return undefined;
-  const existing = rowToExplainer(existingRow as ExplainerRow);
+  const existing = await getExplainer(explainerId);
+  if (!existing) return undefined;
   const nextPanels = existing.panels.filter((p) => p.sectionId !== sectionId);
   if (nextPanels.length === existing.panels.length) return undefined;
   if (nextPanels.length < 1) return undefined;
 
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ panels: nextPanels })
-    .eq("id", explainerId)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) return undefined;
-  return rowToExplainer(updatedRow as ExplainerRow);
+  return savePanels(explainerId, nextPanels, existing.updatedAt ?? existing.createdAt);
 }
 
 /**
@@ -618,14 +614,8 @@ export async function insertBlankPanel(
   explainerId: string,
   afterSectionId?: string
 ): Promise<{ explainer: Explainer; sectionId: string } | undefined> {
-  const supabase = getServerSupabase();
-  const { data: existingRow } = await supabase
-    .from("explainers")
-    .select("*")
-    .eq("id", explainerId)
-    .maybeSingle();
-  if (!existingRow) return undefined;
-  const existing = rowToExplainer(existingRow as ExplainerRow);
+  const existing = await getExplainer(explainerId);
+  if (!existing) return undefined;
 
   const newPanel = { ...buildBlankPanel(), storyColors: existing.panels[0]?.storyColors };
   const nextPanels = existing.panels.slice();
@@ -636,17 +626,8 @@ export async function insertBlankPanel(
   else if (insertAt >= 0) nextPanels.splice(insertAt + 1, 0, newPanel);
   else nextPanels.push(newPanel);
 
-  const { data: updatedRow, error } = await supabase
-    .from("explainers")
-    .update({ panels: nextPanels })
-    .eq("id", explainerId)
-    .select("*")
-    .maybeSingle();
-  if (error || !updatedRow) return undefined;
-  return {
-    explainer: rowToExplainer(updatedRow as ExplainerRow),
-    sectionId: newPanel.sectionId,
-  };
+  const explainer = await savePanels(explainerId, nextPanels, existing.updatedAt ?? existing.createdAt);
+  return explainer ? { explainer, sectionId: newPanel.sectionId } : undefined;
 }
 
 function buildBlankPanel() {
@@ -671,17 +652,17 @@ export async function updateExplainerDesign(
   explainerId: string,
   patch: { template?: Explainer["template"]; colors?: StoryColors | null }
 ) {
-  const supabase = getServerSupabase();
   const changes: { template?: Explainer["template"]; panels?: Explainer["panels"] } = {};
   if (patch.template) changes.template = patch.template;
   let version: string | undefined;
   if (patch.colors !== undefined) {
     const current = await getExplainer(explainerId);
     if (!current) return undefined;
-    version = current.updatedAt;
+    version = current.updatedAt ?? current.createdAt;
     changes.panels = setPanelColors(current.panels, patch.colors);
   }
-  let query = supabase.from("explainers").update(changes).eq("id", explainerId);
+  if (LOCAL_MODE) return local.patchStory(explainerId, changes, version);
+  let query = getServerSupabase().from("explainers").update(changes).eq("id", explainerId);
   if (version) query = query.eq("updated_at", version);
   const { data, error } = await query.select("*").maybeSingle();
   if (error) throw new Error("Unable to save the story design.");
@@ -692,6 +673,7 @@ export async function updateExplainerDesign(
  * Delete an explainer. RLS enforces ownership.
  */
 export async function deleteExplainer(id: string): Promise<boolean> {
+  if (LOCAL_MODE) return local.removeStory(id);
   const supabase = getServerSupabase();
   const { error, count } = await supabase
     .from("explainers")
@@ -707,8 +689,8 @@ export async function deleteExplainer(id: string): Promise<boolean> {
  * verify ownership without pulling the entire row.
  */
 export async function getExplainerOwner(id: string): Promise<string | null> {
-  const admin = getAdminSupabase();
-  const { data, error } = await admin
+  if (LOCAL_MODE) return local.hasStory(id) ? LOCAL_OWNER : null;
+  const { data, error } = await getServerSupabase()
     .from("explainers")
     .select("user_id")
     .eq("id", id)
@@ -725,6 +707,7 @@ export async function getPanelScene(
   explainerId: string,
   sectionId: string
 ): Promise<{ scene: unknown; updatedAt: string } | null> {
+  if (LOCAL_MODE) return local.getScene(explainerId, sectionId);
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("panel_scenes")
@@ -750,6 +733,7 @@ export async function savePanelScene(input: {
   userId: string;
   scene: unknown;
 }): Promise<void> {
+  if (LOCAL_MODE) return local.saveScene(input.explainerId, input.sectionId, input.scene);
   const admin = getAdminSupabase();
   const row = {
     explainer_id: input.explainerId,
@@ -777,6 +761,7 @@ export async function deletePanelScene(input: {
   explainerId: string;
   sectionId: string;
 }): Promise<void> {
+  if (LOCAL_MODE) return local.deleteScene(input.explainerId, input.sectionId);
   const admin = getAdminSupabase();
   const { error } = await admin
     .from("panel_scenes")
@@ -788,16 +773,11 @@ export async function deletePanelScene(input: {
   }
 }
 
-/**
- * The current user's recent explainers — newest first. With RLS we don't
- * have to thread userId here; the session-bound client filters for us via
- * the SELECT policy (which is public-read) — so we ALSO add an explicit
- * user filter for the gallery view.
- */
 export async function listRecentExplainers(
   userId: string,
   limit = 6
 ): Promise<Explainer[]> {
+  if (LOCAL_MODE) return local.latestStories(limit);
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("explainers")
@@ -841,6 +821,7 @@ export async function emitEvent(
   jobId: string,
   input: StreamEventInput
 ): Promise<StreamEvent> {
+  if (LOCAL_MODE) return local.appendEvent(jobId, input);
   const admin = getAdminSupabase();
   const insertRow = {
     job_id: jobId,
@@ -875,6 +856,7 @@ export async function listEventsSince(
   jobId: string,
   afterSeq: number
 ): Promise<StreamEvent[]> {
+  if (LOCAL_MODE) return local.eventsSince(jobId, afterSeq);
   const admin = getAdminSupabase();
   const { data, error } = await admin
     .from("job_events")

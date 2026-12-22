@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { runSocialPack } from "@/lib/agents/socialPack";
-import { getExplainer } from "@/lib/store";
-import { getOrCreateUser, getServerSupabase } from "@/lib/supabase/server";
+import { getExplainer, getExplainerOwner, saveSocialPack } from "@/lib/store";
+import { getOrCreateUser } from "@/lib/supabase/server";
 import type { Comprehension, Explainer } from "@/lib/shared/schemas";
 
 const PostBodySchema = z
@@ -80,24 +80,9 @@ export async function POST(
     );
   }
 
-  const nextExplainer = { ...explainer, socialPack };
-  const supabase = getServerSupabase();
-  const { error: writeError } = await supabase
-    .from("explainers")
-    .update({
-      social_pack: socialPack,
-      // Cache buster — the explainer view re-renders.
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", params.id);
-  if (writeError) {
-    return NextResponse.json(
-      { error: writeError.message || "Failed to persist socialPack." },
-      { status: 500 }
-    );
-  }
-
-  return NextResponse.json({ explainer: nextExplainer });
+  const updated = await saveSocialPack(params.id, socialPack);
+  if (!updated) return NextResponse.json({ error: "Unable to save caption." }, { status: 409 });
+  return NextResponse.json({ explainer: updated });
 }
 
 /**
@@ -140,23 +125,9 @@ export async function PATCH(
     ...explainer.socialPack,
     caption: parsed.data.caption,
   };
-  const nextExplainer = { ...explainer, socialPack };
-  const supabase = getServerSupabase();
-  const { error: writeError } = await supabase
-    .from("explainers")
-    .update({
-      social_pack: socialPack,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", params.id);
-  if (writeError) {
-    return NextResponse.json(
-      { error: writeError.message || "Failed to persist caption." },
-      { status: 500 }
-    );
-  }
-
-  return NextResponse.json({ explainer: nextExplainer });
+  const updated = await saveSocialPack(params.id, socialPack);
+  if (!updated) return NextResponse.json({ error: "Unable to save caption." }, { status: 409 });
+  return NextResponse.json({ explainer: updated });
 }
 
 /**
@@ -181,13 +152,8 @@ async function requireOwner(
       ),
     };
   }
-  const supabase = getServerSupabase();
-  const { data: ownershipRow } = await supabase
-    .from("explainers")
-    .select("user_id")
-    .eq("id", id)
-    .maybeSingle();
-  if (!ownershipRow) {
+  const owner = await getExplainerOwner(id);
+  if (!owner) {
     return {
       error: NextResponse.json(
         { error: "Explainer not found." },
@@ -195,7 +161,7 @@ async function requireOwner(
       ),
     };
   }
-  if ((ownershipRow as { user_id: string }).user_id !== userId) {
+  if (owner !== userId) {
     return {
       error: NextResponse.json(
         { error: "You don't own this explainer." },
